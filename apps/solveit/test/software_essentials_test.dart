@@ -103,11 +103,19 @@ void main() {
     ]) {
       await store.setEssentialsLessonComplete(id, true);
     }
+    await store.saveEssentialsResponse(
+      sqlLessons.first.id,
+      'The orders table stores user_id.',
+    );
     await store.close();
     final restored = await PracticeStore.load(repository, pilotLessons);
     expect(
       restored.preferences.completedEssentialsLessonIds,
       contains(sqlLessons.first.id),
+    );
+    expect(
+      restored.preferences.essentialsResponses[sqlLessons.first.id],
+      'The orders table stores user_id.',
     );
     expect(
       restored.preferences.completedEssentialsLessonIds,
@@ -152,12 +160,20 @@ void main() {
     expect(find.text(sqlLessons.first.application), findsOneWidget);
     await tester.tap(find.text('Check'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Reveal answer'));
+    await tester.enterText(
+      find.byKey(const Key('essentials-response')),
+      'Orders hold the user id so each order can link to its owner.',
+    );
+    await tester.tap(find.text('Save and compare'));
     await tester.pumpAndSettle();
+    expect(
+      store.preferences.essentialsResponses[sqlLessons.first.id],
+      isNotEmpty,
+    );
     expect(find.text(sqlLessons.first.answer), findsOneWidget);
-    await tester.ensureVisible(find.text('Mark lesson complete'));
+    await tester.ensureVisible(find.text('Mark reviewed'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Mark lesson complete'));
+    await tester.tap(find.text('Mark reviewed'));
     await tester.pumpAndSettle();
     expect(
       store.preferences.completedEssentialsLessonIds,
@@ -208,9 +224,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Check'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Mark lesson complete'));
+    await tester.tap(find.text('Skip writing and reveal example answer'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Mark lesson complete'));
+    await tester.ensureVisible(find.text('Mark reviewed'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mark reviewed'));
     await tester.pumpAndSettle();
     expect(
       store.preferences.completedEssentialsLessonIds,

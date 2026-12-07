@@ -618,6 +618,19 @@ class PracticeStore extends ChangeNotifier {
     );
   }
 
+  Future<void> saveEssentialsResponse(String id, String response) async {
+    if (id.isEmpty || id.length > 100) throw ArgumentError.value(id, 'id');
+    final answer = response.trim();
+    if (answer.length > 4000) throw ArgumentError.value(response, 'response');
+    final next = {...preferences.essentialsResponses};
+    if (answer.isEmpty) {
+      next.remove(id);
+    } else {
+      next[id] = answer;
+    }
+    await updatePreferences(preferences.copyWith(essentialsResponses: next));
+  }
+
   List<ReviewAssignment> get reviewSchedule {
     const intervals = [1, 3, 7, 14];
     final completedByLesson = <String, List<SessionController>>{};
@@ -738,6 +751,7 @@ class PracticeStore extends ChangeNotifier {
       'diagnosticAnswers': preferences.diagnosticAnswers,
       'completedEssentialsLessonIds':
           preferences.completedEssentialsLessonIds.toList()..sort(),
+      'essentialsResponses': preferences.essentialsResponses,
     },
     'sessions': [
       ..._sessions.map((session) => session.toJson()),
@@ -936,6 +950,7 @@ class PracticeStore extends ChangeNotifier {
             diagnosticScores: study.diagnosticScores,
             diagnosticAnswers: study.diagnosticAnswers,
             completedEssentialsLessonIds: study.completedEssentialsLessonIds,
+            essentialsResponses: study.essentialsResponses,
           );
         }
         await updatePreferences(next);

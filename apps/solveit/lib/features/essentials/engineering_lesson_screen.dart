@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../features/coaching/session_controller.dart';
 import '../../ui/looploom_theme.dart';
 import '../../ui/readable_surface.dart';
+import 'lesson_check.dart';
 import 'engineering_course.dart';
 import 'essentials_trace_view.dart';
 
@@ -29,7 +30,6 @@ class _EngineeringLessonScreenState extends State<EngineeringLessonScreen>
   late final TabController _tabs;
   int _step = 0;
   Timer? _timer;
-  bool _answerShown = false;
 
   @override
   void initState() {
@@ -70,24 +70,6 @@ class _EngineeringLessonScreenState extends State<EngineeringLessonScreen>
       }
     });
     setState(() {});
-  }
-
-  Future<void> _markComplete(bool complete) async {
-    try {
-      await widget.store.setEssentialsLessonComplete(
-        widget.lesson.id,
-        complete,
-      );
-      if (mounted) setState(() {});
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not save progress locally. Try again.'),
-          ),
-        );
-      }
-    }
   }
 
   @override
@@ -182,54 +164,11 @@ class _EngineeringLessonScreenState extends State<EngineeringLessonScreen>
             ),
           ]),
           _panel([
-            _label('CHECK YOUR UNDERSTANDING'),
-            _heading(widget.lesson.check),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: () => setState(() => _answerShown = !_answerShown),
-              icon: Icon(
-                _answerShown
-                    ? Icons.visibility_off_outlined
-                    : Icons.visibility_outlined,
-              ),
-              label: Text(_answerShown ? 'Hide answer' : 'Reveal answer'),
-            ),
-            AnimatedSize(
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 220),
-              child: _answerShown
-                  ? Padding(
-                      padding: const EdgeInsets.only(top: 14),
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(17),
-                        decoration: BoxDecoration(
-                          color: context.palette.accentWash,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: _body(widget.lesson.answer),
-                      ),
-                    )
-                  : const SizedBox(width: double.infinity),
-            ),
-            const SizedBox(height: 25),
-            ListenableBuilder(
-              listenable: widget.store,
-              builder: (context, _) {
-                final done = widget
-                    .store
-                    .preferences
-                    .completedEssentialsLessonIds
-                    .contains(widget.lesson.id);
-                return FilledButton.icon(
-                  onPressed: () => _markComplete(!done),
-                  icon: Icon(done ? Icons.check_circle : Icons.check),
-                  label: Text(
-                    done ? 'Completed · tap to undo' : 'Mark lesson complete',
-                  ),
-                );
-              },
+            LessonCheck(
+              id: widget.lesson.id,
+              question: widget.lesson.check,
+              answer: widget.lesson.answer,
+              store: widget.store,
             ),
           ]),
         ],

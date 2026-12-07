@@ -75,6 +75,7 @@ class LearnerPreferences {
     this.diagnosticAnswers = const {},
     this.savedLessonIds = const {},
     this.completedEssentialsLessonIds = const {},
+    this.essentialsResponses = const {},
     this.pointsBalance = 10000,
     this.unlockedReferenceIds = const {},
     this.runnerAddress = '',
@@ -98,6 +99,7 @@ class LearnerPreferences {
   final Map<String, int> diagnosticScores, diagnosticAnswers;
   final Set<String> savedLessonIds;
   final Set<String> completedEssentialsLessonIds;
+  final Map<String, String> essentialsResponses;
 
   /// Local study credits; no payment or server ledger is attached.
   final int pointsBalance;
@@ -124,6 +126,7 @@ class LearnerPreferences {
     'savedLessonIds': savedLessonIds.toList()..sort(),
     'completedEssentialsLessonIds': completedEssentialsLessonIds.toList()
       ..sort(),
+    'essentialsResponses': essentialsResponses,
     'pointsBalance': pointsBalance,
     'unlockedReferenceIds': unlockedReferenceIds.toList()..sort(),
     'runnerAddress': runnerAddress,
@@ -163,6 +166,7 @@ class LearnerPreferences {
 
     final rawSaved = json['savedLessonIds'];
     final rawEssentials = json['completedEssentialsLessonIds'];
+    final rawResponses = json['essentialsResponses'];
     final rawPoints = json['pointsBalance'];
     final rawUnlocked = json['unlockedReferenceIds'];
     return LearnerPreferences(
@@ -225,6 +229,25 @@ class LearnerPreferences {
                 .take(200)
                 .toSet()
           : const {},
+      essentialsResponses: rawResponses is Map
+          ? Map<String, String>.fromEntries(
+              rawResponses.entries
+                  .where(
+                    (entry) => entry.key is String && entry.value is String,
+                  )
+                  .where(
+                    (entry) =>
+                        (entry.key as String).isNotEmpty &&
+                        (entry.key as String).length <= 100 &&
+                        (entry.value as String).length <= 4000,
+                  )
+                  .take(200)
+                  .map(
+                    (entry) =>
+                        MapEntry(entry.key as String, entry.value as String),
+                  ),
+            )
+          : const {},
       pointsBalance:
           rawPoints is int && rawPoints >= 0 && rawPoints <= 1000000000
           ? rawPoints
@@ -271,6 +294,7 @@ class LearnerPreferences {
     Map<String, int>? diagnosticAnswers,
     Set<String>? savedLessonIds,
     Set<String>? completedEssentialsLessonIds,
+    Map<String, String>? essentialsResponses,
     int? pointsBalance,
     Set<String>? unlockedReferenceIds,
     String? runnerAddress,
@@ -305,6 +329,7 @@ class LearnerPreferences {
     savedLessonIds: savedLessonIds ?? this.savedLessonIds,
     completedEssentialsLessonIds:
         completedEssentialsLessonIds ?? this.completedEssentialsLessonIds,
+    essentialsResponses: essentialsResponses ?? this.essentialsResponses,
     pointsBalance: pointsBalance ?? this.pointsBalance,
     unlockedReferenceIds: unlockedReferenceIds ?? this.unlockedReferenceIds,
     runnerAddress: runnerAddress ?? this.runnerAddress,
