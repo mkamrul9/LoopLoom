@@ -12,6 +12,10 @@ Every lesson has a concept, reason, use case, operating steps, focused code, exp
 
 Completion and saved check responses are stored in local learner preferences and included when study preferences are restored from a workbook backup. Course progress counts only lessons in that course. Completing a course does not mark interview problems solved.
 
+## Build a Shop project lab
+
+The optional lab puts course ideas into a nine-step shop scenario: model orders, protect stock, commit checkout, validate requests, check order ownership, prevent duplicate retries, build a shipping form, show asynchronous errors, and confirm an order honestly. Each decision has three options and tailored feedback. Correct decisions count toward separate lab progress; earlier steps remain available for review. The lab provides deterministic authored feedback, not AI assessment or code execution.
+
 ## Editorial references
 
 The course explanations and examples are original LoopLoom content. Technical behavior was checked against primary references:

@@ -13,11 +13,13 @@ class SoftwareEssentials extends StatelessWidget {
     required this.store,
     required this.onOpenCourse,
     required this.onOpenLesson,
+    required this.onOpenLab,
   });
 
   final PracticeStore store;
   final ValueChanged<EssentialsCourse> onOpenCourse;
   final OpenEssentialsLesson onOpenLesson;
+  final VoidCallback onOpenLab;
 
   @override
   Widget build(BuildContext context) {
@@ -41,6 +43,35 @@ class SoftwareEssentials extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 22),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('BUILD A SHOP · PROJECT LAB', style: noteLabel),
+                const SizedBox(height: 9),
+                const Text(
+                  'Connect the pieces.',
+                  style: TextStyle(fontSize: 23, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 7),
+                const Text(
+                  'Make nine practical decisions across database, API, and browser UI. Get feedback and resume where you left off.',
+                  style: TextStyle(fontSize: 16, height: 1.5),
+                ),
+                const SizedBox(height: 14),
+                FilledButton.icon(
+                  key: const Key('open-shop-lab'),
+                  onPressed: onOpenLab,
+                  icon: const Icon(Icons.construction_outlined),
+                  label: const Text('Open project lab'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
         for (final course in essentialsCourses) ...[
           _courseCard(context, course, completed),
           const SizedBox(height: 14),

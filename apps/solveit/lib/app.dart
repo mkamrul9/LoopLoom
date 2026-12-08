@@ -19,6 +19,7 @@ import 'features/coaching/interview_diagnostic_screen.dart';
 import 'features/coaching/practice_screen.dart';
 import 'features/coaching/session_controller.dart';
 import 'features/essentials/software_essentials.dart';
+import 'features/essentials/shop_lab.dart';
 import 'features/essentials/essentials_catalog.dart';
 import 'features/essentials/engineering_course.dart';
 import 'features/essentials/engineering_lesson_screen.dart';
@@ -182,6 +183,7 @@ class _LoopLoomAppState extends State<LoopLoomApp> {
                 'essentials-course',
                 pathParameters: {'courseId': course.id},
               ),
+              onOpenShopLab: () => context.pushNamed('shop-lab'),
               onOpenEssentialsLesson: (courseId, lessonId) => context.pushNamed(
                 courseId == 'sql' ? 'sql-lesson' : 'engineering-lesson',
                 pathParameters: {
@@ -212,6 +214,28 @@ class _LoopLoomAppState extends State<LoopLoomApp> {
               builder: (_, _) => const SizedBox.shrink(),
               routes: [
                 practiceRoute(practiceNames[2]),
+                GoRoute(
+                  path: 'lab',
+                  name: 'shop-lab',
+                  pageBuilder: (_, state) => _studyPage<void>(
+                    state,
+                    ShopLabScreen(
+                      store: store,
+                      onOpenLesson: (step) => _router!.pushNamed(
+                        step.area == 'Database'
+                            ? 'sql-lesson'
+                            : 'engineering-lesson',
+                        pathParameters: {
+                          'lessonId': step.lessonId,
+                          if (step.area != 'Database')
+                            'courseId': step.area == 'Backend'
+                                ? 'backend'
+                                : 'frontend',
+                        },
+                      ),
+                    ),
+                  ),
+                ),
                 GoRoute(
                   path: 'course/:courseId',
                   name: 'essentials-course',
@@ -463,6 +487,7 @@ class LearningHome extends StatefulWidget {
     this.onOpenLesson,
     this.onOpenAttempt,
     this.onOpenEssentialsCourse,
+    this.onOpenShopLab,
     this.onOpenEssentialsLesson,
     this.onOpenDiagnostic,
     this.onOpenOnboarding,
@@ -478,6 +503,7 @@ class LearningHome extends StatefulWidget {
   final ValueChanged<Lesson>? onOpenLesson;
   final ValueChanged<SessionController>? onOpenAttempt;
   final ValueChanged<EssentialsCourse>? onOpenEssentialsCourse;
+  final VoidCallback? onOpenShopLab;
   final OpenEssentialsLesson? onOpenEssentialsLesson;
   final Future<Lesson?> Function()? onOpenDiagnostic;
   final Future<bool?> Function()? onOpenOnboarding;
@@ -735,6 +761,25 @@ class _LearningHomeState extends State<LearningHome> {
           course: course,
           store: store,
           onOpenLesson: openEssentialsLesson,
+        ),
+      ),
+    );
+  }
+
+  void openShopLab() {
+    final onOpen = widget.onOpenShopLab;
+    if (onOpen != null) {
+      onOpen();
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ShopLabScreen(
+          store: store,
+          onOpenLesson: (step) => openEssentialsLesson(
+            step.area == 'Database' ? 'sql' : step.area.toLowerCase(),
+            step.lessonId,
+          ),
         ),
       ),
     );
@@ -1008,6 +1053,7 @@ class _LearningHomeState extends State<LearningHome> {
                                       store: store,
                                       onOpenCourse: openEssentialsCourse,
                                       onOpenLesson: openEssentialsLesson,
+                                      onOpenLab: openShopLab,
                                     )
                                   : selected == 3
                                   ? _roadmaps()
