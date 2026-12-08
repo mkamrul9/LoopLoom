@@ -179,6 +179,11 @@ void main() {
       store.preferences.completedEssentialsLessonIds,
       contains(sqlLessons.first.id),
     );
+    await tester.ensureVisible(find.text('Next: ${sqlLessons[1].title}'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next: ${sqlLessons[1].title}'));
+    await tester.pumpAndSettle();
+    expect(find.text(sqlLessons[1].concept), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     await store.close();

@@ -15,10 +15,12 @@ class EngineeringLessonScreen extends StatefulWidget {
     super.key,
     required this.lesson,
     required this.store,
+    this.onNext,
   });
 
   final EngineeringLesson lesson;
   final PracticeStore store;
+  final ValueChanged<EngineeringLesson>? onNext;
 
   @override
   State<EngineeringLessonScreen> createState() =>
@@ -169,12 +171,24 @@ class _EngineeringLessonScreenState extends State<EngineeringLessonScreen>
               question: widget.lesson.check,
               answer: widget.lesson.answer,
               store: widget.store,
+              nextTitle: _nextLesson?.title,
+              onNext: _nextLesson == null || widget.onNext == null
+                  ? null
+                  : () => widget.onNext!(_nextLesson!),
             ),
           ]),
         ],
       ),
     ),
   );
+
+  EngineeringLesson? get _nextLesson {
+    final lessons = widget.lesson.id.startsWith('backend-')
+        ? backendLessons
+        : frontendLessons;
+    final index = lessons.indexWhere((item) => item.id == widget.lesson.id);
+    return index >= 0 && index + 1 < lessons.length ? lessons[index + 1] : null;
+  }
 
   Widget _panel(List<Widget> children) => Center(
     child: ConstrainedBox(

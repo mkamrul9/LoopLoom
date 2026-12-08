@@ -11,9 +11,15 @@ import 'sql_course.dart';
 import 'essentials_trace_view.dart';
 
 class SqlLessonScreen extends StatefulWidget {
-  const SqlLessonScreen({super.key, required this.lesson, required this.store});
+  const SqlLessonScreen({
+    super.key,
+    required this.lesson,
+    required this.store,
+    this.onNext,
+  });
   final SqlLesson lesson;
   final PracticeStore store;
+  final ValueChanged<SqlLesson>? onNext;
 
   @override
   State<SqlLessonScreen> createState() => _SqlLessonScreenState();
@@ -163,12 +169,23 @@ class _SqlLessonScreenState extends State<SqlLessonScreen>
               question: widget.lesson.check,
               answer: widget.lesson.answer,
               store: widget.store,
+              nextTitle: _nextLesson?.title,
+              onNext: _nextLesson == null || widget.onNext == null
+                  ? null
+                  : () => widget.onNext!(_nextLesson!),
             ),
           ]),
         ],
       ),
     ),
   );
+
+  SqlLesson? get _nextLesson {
+    final index = sqlLessons.indexWhere((item) => item.id == widget.lesson.id);
+    return index >= 0 && index + 1 < sqlLessons.length
+        ? sqlLessons[index + 1]
+        : null;
+  }
 
   Widget _panel(List<Widget> children) => Center(
     child: ConstrainedBox(

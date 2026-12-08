@@ -10,9 +10,13 @@ class LessonCheck extends StatefulWidget {
     required this.question,
     required this.answer,
     required this.store,
+    this.nextTitle,
+    this.onNext,
   });
   final String id, question, answer;
   final PracticeStore store;
+  final String? nextTitle;
+  final VoidCallback? onNext;
 
   @override
   State<LessonCheck> createState() => _LessonCheckState();
@@ -185,6 +189,14 @@ class _LessonCheckState extends State<LessonCheck> {
               icon: Icon(done ? Icons.check_circle : Icons.check),
               label: Text(done ? 'Completed · tap to undo' : 'Mark reviewed'),
             ),
+            if (done && widget.onNext != null) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: widget.onNext,
+                icon: const Icon(Icons.arrow_forward),
+                label: Text('Next: ${widget.nextTitle}'),
+              ),
+            ],
           ],
         ],
       );

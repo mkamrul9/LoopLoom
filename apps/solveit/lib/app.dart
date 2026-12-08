@@ -256,7 +256,14 @@ class _LoopLoomAppState extends State<LoopLoomApp> {
                       state,
                       lesson == null
                           ? const _RouteNotFound()
-                          : SqlLessonScreen(lesson: lesson, store: store),
+                          : SqlLessonScreen(
+                              lesson: lesson,
+                              store: store,
+                              onNext: (next) => _router!.pushNamed(
+                                'sql-lesson',
+                                pathParameters: {'lessonId': next.id},
+                              ),
+                            ),
                     );
                   },
                 ),
@@ -282,6 +289,13 @@ class _LoopLoomAppState extends State<LoopLoomApp> {
                           : EngineeringLessonScreen(
                               lesson: lesson,
                               store: store,
+                              onNext: (next) => _router!.pushNamed(
+                                'engineering-lesson',
+                                pathParameters: {
+                                  'courseId': courseId!,
+                                  'lessonId': next.id,
+                                },
+                              ),
                             ),
                     );
                   },
@@ -739,13 +753,21 @@ class _LearningHomeState extends State<LearningHome> {
           .firstOrNull;
       screen = lesson == null
           ? null
-          : SqlLessonScreen(lesson: lesson, store: store);
+          : SqlLessonScreen(
+              lesson: lesson,
+              store: store,
+              onNext: (next) => openEssentialsLesson('sql', next.id),
+            );
     } else {
       final lessons = courseId == 'backend' ? backendLessons : frontendLessons;
       final lesson = lessons.where((item) => item.id == lessonId).firstOrNull;
       screen = lesson == null
           ? null
-          : EngineeringLessonScreen(lesson: lesson, store: store);
+          : EngineeringLessonScreen(
+              lesson: lesson,
+              store: store,
+              onNext: (next) => openEssentialsLesson(courseId, next.id),
+            );
     }
     if (screen == null) return;
     Navigator.of(
