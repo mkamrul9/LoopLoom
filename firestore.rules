@@ -1,0 +1,39 @@
+rules_version = '2';
+
+// Reasonmint stores each learner's work under users/{userId}. Only that
+// signed-in learner can read, change or delete it. Everything else is closed.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owns(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    match /users/{userId}/attempts/{attemptId} {
+      allow read, delete: if owns(userId);
+      allow create, update: if owns(userId)
+        && attemptId.size() <= 200
+        && request.resource.data.keys().hasOnly(['data', 'deleted', 'updatedAt', 'writtenAt'])
+        && request.resource.data.keys().hasAll(['data', 'deleted', 'updatedAt', 'writtenAt'])
+        && request.resource.data.data is string
+        && request.resource.data.data.size() <= 900000
+        && request.resource.data.deleted is bool
+        && (!request.resource.data.deleted || request.resource.data.data == '')
+        && request.resource.data.updatedAt is int
+        && request.resource.data.writtenAt == request.time;
+    }
+
+    match /users/{userId}/state/preferences {
+      allow read, delete: if owns(userId);
+      allow create, update: if owns(userId)
+        && request.resource.data.keys().hasOnly(['data', 'writtenAt'])
+        && request.resource.data.keys().hasAll(['data', 'writtenAt'])
+        && request.resource.data.data is string
+        && request.resource.data.data.size() <= 900000
+        && request.resource.data.writtenAt == request.time;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

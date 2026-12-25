@@ -1,4 +1,6 @@
-# Gemini AI coach setup
+# Gemini setup (optional, off by default)
+
+> The coach people see runs inside the app; see [the in-app coach](ON_DEVICE_COACH.md). Normal builds do not contact Gemini. Build with `--dart-define=REASONMINT_GEMINI=true` to add it. The same Firebase config also powers [accounts](ACCOUNTS.md).
 
 The app now has a Firebase AI Logic provider for Gemini 3.8 Flash. It is disabled until a Firebase project is configured. The offline coach keeps working without Firebase or an internet connection.
 
@@ -12,7 +14,7 @@ The app now has a Firebase AI Logic provider for Gemini 3.8 Flash. It is disable
 - AI output gives a cautious, evidence-based assessment and one follow-up question. It cannot establish a verified solve, advance a step by itself, or run code.
 - Gemini's Developer API free tier currently has limited capacity and may use submitted content to improve Google's products. The app asks for consent before the first request. Do not send personal or confidential information.
 
-The free tier is not a promise of unlimited service. LoopLoom does not attach a paid provider or automatically fall back to one; if the free quota is unavailable, use the offline coach and try AI later.
+The free tier is not a promise of unlimited service. Reasonmint does not attach a paid provider or automatically fall back to one; if the free quota is unavailable, use the offline coach and try AI later.
 
 ## Firebase project
 
@@ -58,7 +60,7 @@ The repository-root `firebase.json` serves `apps/solveit/build/web` and rewrites
 
 ```powershell
 ./scripts/build-web-release.ps1
-firebase deploy --only hosting
+firebase deploy --only firestore,hosting
 ```
 
 The release script includes `firebase.ai.json` when it exists and stamps a new

@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <meta name="description" content="How LoopLoom handles your study data, optional AI requests, and feedback.">
-  <title>Privacy policy · LoopLoom</title>
+  <meta name="description" content="How Reasonmint handles your study data, optional account, and feedback.">
+  <title>Privacy policy · Reasonmint</title>
   <style>
-    :root { color-scheme: light dark; --paper:#f7f4ef; --ink:#252a2c; --muted:#5b6264; --line:#d8cec5; --accent:#91513f; }
-    @media (prefers-color-scheme:dark) { :root { --paper:#17191b; --ink:#f3eee8; --muted:#c2b9b1; --line:#4f4945; --accent:#d49882; } }
+    :root { color-scheme: light dark; --paper:#f7f9fc; --ink:#10192b; --muted:#56627a; --line:#dde3ec; --accent:#1d5bd8; }
+    @media (prefers-color-scheme:dark) { :root { --paper:#0f141d; --ink:#eef2f8; --muted:#a3afc2; --line:#2c3646; --accent:#8ab0ff; } }
     * { box-sizing:border-box; }
     body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif; }
     main { max-width:760px; margin:0 auto; padding:32px 22px 80px; }
@@ -29,38 +29,50 @@
 <body>
 <main>
   <header>
-    <a class="brand" href="/learn" aria-label="LoopLoom home">L<span>oo</span>pL<span>oo</span>m</a>
+    <a class="brand" href="/learn" aria-label="Reasonmint home">Reasonmint</a>
     <p class="eyebrow">Your practice, your pace</p>
     <h1>Privacy policy</h1>
-    <p class="date">Effective 10 November 2026</p>
+    <p class="date">Effective 25 December 2026</p>
   </header>
 
-  <p class="lead">LoopLoom is a coding interview practice app for Android and the web. You can use its guided lessons without an account. This policy explains what stays on your device and what leaves it when you choose an online feature.</p>
+  <p class="lead">Reasonmint is a coding interview practice app for Android and the web. You can use all of it without an account. This page explains what stays on your device and what leaves it.</p>
 
-  <h2>Study data on your device</h2>
-  <p>LoopLoom saves your profile choices, diagnostic answers, practice history, reasoning and code drafts, notes, saved problems, points, and settings in local app storage. We do not run a cloud account or sync service for this workbook. If you export a workbook backup, it is plain JSON that you choose where to save or share. A backup outside the app is no longer controlled by LoopLoom.</p>
+  <h2>Without an account</h2>
+  <p>Your profile choices, practice history, answers, code drafts, notes, saved problems and settings are saved on your device only. If you export a backup, it is a plain file that you choose where to keep.</p>
 
-  <h2>Optional AI coaching</h2>
-  <p>AI coaching is off until you allow it in the app. When you tap Ask AI, LoopLoom sends your current answer, a small amount of recent conversation, and relevant problem context to Google Firebase AI Logic and the Gemini Developer API for feedback. It does not send your entire workbook in the background. Google also receives the technical data needed for Firebase App Check to protect the request, which may include app or device identifiers and integrity signals. Google processes this data under its applicable service terms and privacy practices. The free tier may use submitted prompts to improve Google products. Do not put personal or confidential information in an AI answer. You can turn AI feedback off in Settings.</p>
+  <h2>The coach</h2>
+  <p>The coach is a small language model inside the app. It reads your answers on your device. Your answers are not sent anywhere for coaching.</p>
+
+  <h2>If you sign in</h2>
+  <p>An account is optional. It backs up your work and keeps your devices in step. We use Google Firebase to provide it, and Google processes this data for us. We store:</p>
+  <ul>
+    <li>your email address, a user ID, and, if you use Google sign-in, the basic profile Google shares (name and picture link). We never see your password; Firebase handles it.</li>
+    <li>your practice history, answers, code drafts, notes, saved problems, profile, goals and study settings.</li>
+  </ul>
+  <p>Data is encrypted in transit and at rest. Database rules let only your signed-in account read or change your work through the app. As the operator, we can access the database to run and support the service. Code runner addresses and tokens stay on your device.</p>
+  <p>Firebase also receives technical data such as IP address, device or browser details, and app integrity signals, to run sign-in and block abuse.</p>
+
+  <h2 id="delete-account">Deleting your account</h2>
+  <div class="callout">
+    <p>In the app, open <strong>Settings → Account → Delete my account</strong>. This permanently deletes your account and the online copy of your work. Work on your device stays until you clear it.</p>
+    <p>If you can’t open the app, email <a href="mailto:cdkamrul9@gmail.com?subject=Delete%20my%20Reasonmint%20account">cdkamrul9@gmail.com</a> from the address on your account and we will delete it within 30 days. Google may keep copies in its backup systems for a limited time after deletion.</p>
+  </div>
+
+  <h2>Data on your device</h2>
+  <p>To remove work from a device, use <strong>Settings → Data &amp; privacy → Clear local workbook</strong>, or sign out if you have an account. Uninstalling the Android app or clearing the browser’s site data also removes it. Files you exported are yours to delete.</p>
 
   <h2>Optional code runner</h2>
-  <p>If you configure a private runner and tap Run reference cases, the current code draft, selected language, and lesson ID go to the runner address you entered. The runner is a separate service that you or its operator control. A private LAN HTTP connection is not encrypted; use it only on a trusted network and do not submit secrets. LoopLoom stores the runner address and token in local app preferences.</p>
+  <p>If you set up your own code runner and run your code, the code, language and problem ID go to the address you entered. A plain HTTP connection is not encrypted, so use it only on a network you trust.</p>
 
-  <h2>Feedback and contact</h2>
-  <p>The Feedback button opens a draft in your email app. Nothing is sent until you send it yourself. If you email us, we receive your email address and the message you chose to send, and use them to respond or investigate your request. Your email provider also processes the message under its own policy.</p>
+  <h2>Feedback</h2>
+  <p>Feedback opens a draft in your email app. Nothing is sent until you send it. We use your address and message to reply, and keep them only as long as needed.</p>
 
-  <h2>Other network activity</h2>
-  <p>The web app downloads its pages and updates over HTTPS and may cache app files for offline use. The Android app uses the internet for optional AI requests and any external problem pages you open. LoopLoom does not currently include an advertising or analytics SDK or sell learner data. External challenge pages, Google services, and a runner you configure have their own data practices.</p>
-
-  <h2>Retention and your choices</h2>
-  <div class="callout">
-    <p>Your workbook stays in local app storage until you clear it, uninstall the Android app, or clear the browser’s site data. In <strong>Profile &amp; settings → Privacy &amp; data</strong>, choose <strong>Clear local workbook</strong> to remove local attempts, drafts, profile, points, and runner settings. Export a backup first if you want a copy. Clearing the workbook does not erase backups you saved elsewhere, email you sent, or data already processed by Google or your runner operator.</p>
-  </div>
-  <p>We keep support emails as needed to answer and investigate requests. For questions about a message you sent, or a privacy request concerning data we hold, contact the address below. We do not create LoopLoom user accounts in this release, so there is no account to delete.</p>
+  <h2>What we don’t do</h2>
+  <p>Reasonmint has no ads and no analytics, and we do not sell your data. Problem links open other sites, which have their own policies. The web app downloads its files over HTTPS and keeps a copy so it works offline. If you write in a script our fonts don’t cover, the web app downloads a matching font from Google.</p>
 
   <h2>Changes and contact</h2>
-  <p>We may update this page when LoopLoom’s features or data handling change. The effective date above will change with a material revision. For privacy questions, contact <a href="mailto:cdkamrul9@gmail.com">cdkamrul9@gmail.com</a>.</p>
-  <footer>LoopLoom · Think · Trace · Code</footer>
+  <p>If we change how we handle data, we will update this page and its date. For any privacy question or request, email <a href="mailto:cdkamrul9@gmail.com">cdkamrul9@gmail.com</a>.</p>
+  <footer>Reasonmint</footer>
 </main>
 </body>
 </html>

@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../domain/lesson.dart';
-import '../../ui/looploom_theme.dart';
+import '../../ui/app_theme.dart';
 
 part 'pattern_lessons_extra.dart';
 part 'pattern_diagram.dart';
@@ -456,22 +456,6 @@ class _PatternLibraryState extends State<PatternLibrary> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('PATTERN LIBRARY', style: noteLabel),
-        const SizedBox(height: 12),
-        const Text(
-          'Learn the move.',
-          style: TextStyle(fontSize: 32, fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          '${patternLessons.length} standalone lessons. Learn at your own pace; try a related problem when you are ready.',
-          style: TextStyle(
-            fontSize: 16,
-            height: 1.5,
-            color: context.palette.muted,
-          ),
-        ),
-        const SizedBox(height: 22),
         TextField(
           key: const Key('pattern-search'),
           controller: _searchController,
@@ -524,10 +508,7 @@ class _PatternLibraryState extends State<PatternLibrary> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                pattern.category.toUpperCase(),
-                                style: noteLabel,
-                              ),
+                              Text(pattern.category, style: noteLabel),
                               const SizedBox(height: 12),
                               Text(
                                 pattern.title,
@@ -542,14 +523,6 @@ class _PatternLibraryState extends State<PatternLibrary> {
                                 style: TextStyle(
                                   fontSize: 14,
                                   color: context.palette.muted,
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                'Concept · Templates · Dry run',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: context.palette.accent,
                                 ),
                               ),
                             ],

@@ -1,4 +1,4 @@
-# LoopLoom product and delivery roadmap
+# Reasonmint product and delivery roadmap
 
 Planning baseline: 29 October 2026. Scope, timing, prices, and success targets below are proposals, not achieved results or revenue forecasts.
 
@@ -33,7 +33,7 @@ Progress states: not started, in progress, self-reviewed, verified solved with a
 Roadmaps reference one shared problem catalog. A solved problem contributes to every roadmap containing it; attempts remain tied to the content version and language.
 
 - Foundation track: optional diagnostic refreshers in syntax, arrays, strings, complexity, maps/sets, two pointers, fixed/variable windows, stacks, binary search, and recursion basics. Experienced learners can skip mastered refreshers.
-- Blind 75 (available as a draft path): 75 community-list entries grouped into four phases and sixteen patterns, with a guided five-checkpoint lesson for each entry. Fifteen entries reuse matching Starter 30 lesson IDs and retain progress; sixty use original LoopLoom prompts. The path filters by difficulty and opens the official LeetCode challenge externally. LoopLoom is not affiliated with LeetCode and does not submit code or synchronize results.
+- Blind 75 (available as a draft path): 75 community-list entries grouped into four phases and sixteen patterns, with a guided five-checkpoint lesson for each entry. Fifteen entries reuse matching Starter 30 lesson IDs and retain progress; sixty use original Reasonmint prompts. The path filters by difficulty and opens the official LeetCode challenge externally. Reasonmint is not affiliated with LeetCode and does not submit code or synchronize results.
 - Starter 30: three warm-ups and twenty-seven intermediate foundation lessons remain available as a separate track.
 - Mastery 300: the app now contains 300 guided challenge entries across interview patterns, including the existing Blind 75. Each entry links to the official external challenge and has five reasoning checkpoints. Full problem statements remain on linked challenge pages. Ninety extensions have problem-specific original prompts, examples, edge cases, hints, and explanations; 135 still use pattern-level guidance and need editorial customization and review. Pattern-family targets, selection criteria, and progression are specified in [the Mastery 300 curriculum plan](MASTER_300_CURRICULUM.md).
 - A local in-app review queue now schedules each self-reviewed lesson after 1, 3, 7, then 14 days, based on completed attempts. The queue appears on Learn and History and starts a fresh guided attempt. It does not send notifications or claim mastery.

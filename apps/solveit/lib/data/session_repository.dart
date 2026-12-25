@@ -7,6 +7,9 @@ abstract interface class SessionRepository {
   Future<void> deleteSession(String id);
   Future<Map<String, Object?>?> loadPreferences();
   Future<void> savePreferences(Map<String, Object?> preferences);
+  Future<Set<String>> loadDeletedIds();
+  Future<Map<String, Object?>?> loadSyncState();
+  Future<void> saveSyncState(Map<String, Object?>? state);
   Future<void> clearAll();
   Future<void> close();
 }
@@ -17,7 +20,7 @@ class MemorySessionRepository implements SessionRepository {
   final Map<String, Map<String, Object?>> records = {};
   final Set<String> _deleted = {};
   final Set<String> _restoring = {};
-  Map<String, Object?>? preferences;
+  Map<String, Object?>? preferences, syncState;
   @override
   Future<List<Map<String, Object?>>> load() async => records.values.toList();
   @override
@@ -57,11 +60,20 @@ class MemorySessionRepository implements SessionRepository {
   Future<void> savePreferences(Map<String, Object?> value) async =>
       preferences = Map<String, Object?>.of(value);
   @override
+  Future<Set<String>> loadDeletedIds() async => {..._deleted};
+  @override
+  Future<Map<String, Object?>?> loadSyncState() async => syncState;
+  @override
+  Future<void> saveSyncState(Map<String, Object?>? state) async =>
+      syncState = state;
+
+  @override
   Future<void> clearAll() async {
     records.clear();
     _deleted.clear();
     _restoring.clear();
     preferences = null;
+    syncState = null;
   }
 
   @override
@@ -160,6 +172,22 @@ class SembastSessionRepository implements SessionRepository {
   @override
   Future<void> savePreferences(Map<String, Object?> preferences) async {
     await _settings.record('learner').put(database, preferences);
+  }
+
+  @override
+  Future<Set<String>> loadDeletedIds() async =>
+      (await _deletions.findKeys(database)).toSet();
+
+  @override
+  Future<Map<String, Object?>?> loadSyncState() =>
+      _settings.record('sync').get(database);
+
+  @override
+  Future<void> saveSyncState(Map<String, Object?>? state) async {
+    final record = _settings.record('sync');
+    state == null
+        ? await record.delete(database)
+        : await record.put(database, state);
   }
 
   @override

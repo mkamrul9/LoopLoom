@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:looploom/data/pilot_lessons.dart';
-import 'package:looploom/features/coaching/session_controller.dart';
-import 'package:looploom/ui/backup_screen.dart';
-import 'package:looploom/ui/looploom_theme.dart';
+import 'package:reasonmint/data/pilot_lessons.dart';
+import 'package:reasonmint/features/coaching/session_controller.dart';
+import 'package:reasonmint/ui/backup_screen.dart';
+import 'package:reasonmint/ui/app_theme.dart';
 
 void main() {
   testWidgets('restore review offers an explicit study settings choice', (

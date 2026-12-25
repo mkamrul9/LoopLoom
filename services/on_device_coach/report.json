@@ -1,0 +1,61 @@
+{
+ "base_model": "minishlab/potion-base-2M (MIT)",
+ "train_technique": 437,
+ "train_technique_weak": 2471,
+ "train_parts": 267,
+ "holdout_technique": {
+  "n": 57,
+  "top1": 0.965,
+  "at_0.4": {
+   "answered": 0.895,
+   "precision": 0.98
+  },
+  "at_0.5": {
+   "answered": 0.807,
+   "precision": 1.0
+  },
+  "at_0.6": {
+   "answered": 0.719,
+   "precision": 1.0
+  },
+  "at_0.7": {
+   "answered": 0.614,
+   "precision": 1.0
+  },
+  "at_0.8": {
+   "answered": 0.421,
+   "precision": 1.0
+  },
+  "misses": [
+   "left++ if sum < target else right-- -> prefix_sum (0.24)",
+   "sort characters of both words, equal means anagram -> hashing (0.41)"
+  ]
+ },
+ "holdout_parts": {
+  "n": 42,
+  "top1": 1.0,
+  "at_0.4": {
+   "answered": 1.0,
+   "precision": 1.0
+  },
+  "at_0.5": {
+   "answered": 0.976,
+   "precision": 1.0
+  },
+  "at_0.6": {
+   "answered": 0.952,
+   "precision": 1.0
+  },
+  "at_0.7": {
+   "answered": 0.905,
+   "precision": 1.0
+  },
+  "at_0.8": {
+   "answered": 0.81,
+   "precision": 1.0
+  },
+  "misses": []
+ },
+ "bytes": 2243288,
+ "sha256": "d8e78ff4ff32b86bc0c2406676fa432ec57e49403a8a4c3828a5152dc3671d90"
+}

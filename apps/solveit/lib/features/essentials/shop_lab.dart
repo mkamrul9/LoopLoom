@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../features/coaching/session_controller.dart';
-import '../../ui/looploom_theme.dart';
+import '../../ui/app_theme.dart';
 import '../../ui/readable_surface.dart';
 
 class ShopLabStep {
@@ -424,7 +424,7 @@ class _ShopLabScreenState extends State<ShopLabScreen> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'JUMP TO A DECISION',
+                    'Jump to a decision',
                     style: noteLabel.copyWith(color: context.palette.muted),
                   ),
                   const SizedBox(height: 8),

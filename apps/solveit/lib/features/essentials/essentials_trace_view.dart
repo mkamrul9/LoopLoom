@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../ui/looploom_theme.dart';
+import '../../ui/app_theme.dart';
 
 class EssentialsTraceView extends StatelessWidget {
   const EssentialsTraceView({
@@ -36,7 +36,7 @@ class EssentialsTraceView extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'SOURCE ROWS / EVENTS',
+            'Source rows / events',
             style: noteLabel.copyWith(color: context.palette.muted),
           ),
           const SizedBox(height: 10),
@@ -106,7 +106,7 @@ class EssentialsTraceView extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            'RESULT / EFFECT',
+            'Result / effect',
             style: noteLabel.copyWith(color: context.palette.muted),
           ),
           const SizedBox(height: 9),

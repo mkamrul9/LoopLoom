@@ -18,7 +18,7 @@ The optional lab puts course ideas into a nine-step shop scenario: model orders,
 
 ## Editorial references
 
-The course explanations and examples are original LoopLoom content. Technical behavior was checked against primary references:
+The course explanations and examples are original Reasonmint content. Technical behavior was checked against primary references:
 
 - [MDN HTTP methods](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Methods) and [status codes](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status)
 - [OWASP input validation](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html) and [authorization](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html)

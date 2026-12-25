@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:looploom/data/code_specs.dart';
-import 'package:looploom/data/blind75_curriculum.dart';
-import 'package:looploom/data/lesson_catalog.dart';
-import 'package:looploom/domain/lesson.dart';
-import 'package:looploom/features/coaching/session_controller.dart';
-import 'package:looploom/ui/code_workspace.dart';
-import 'package:looploom/ui/looploom_theme.dart';
+import 'package:reasonmint/data/code_specs.dart';
+import 'package:reasonmint/data/blind75_curriculum.dart';
+import 'package:reasonmint/data/lesson_catalog.dart';
+import 'package:reasonmint/domain/lesson.dart';
+import 'package:reasonmint/features/coaching/session_controller.dart';
+import 'package:reasonmint/ui/code_workspace.dart';
+import 'package:reasonmint/ui/app_theme.dart';
 
 void main() {
   test(

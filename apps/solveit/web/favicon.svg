@@ -1,5 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="LoopLoom">
-  <rect width="512" height="512" fill="#262B2D"/>
-  <path d="M 164.50 256.00 C 134.80 183.40 82.00 183.40 82.00 256.00 C 82.00 328.60 134.80 328.60 164.50 256.00 C 194.20 183.40 247.00 183.40 247.00 256.00 C 247.00 328.60 194.20 328.60 164.50 256.00" fill="none" stroke="#914B36" stroke-width="25" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M 347.50 256.00 C 317.80 183.40 265.00 183.40 265.00 256.00 C 265.00 328.60 317.80 328.60 347.50 256.00 C 377.20 183.40 430.00 183.40 430.00 256.00 C 430.00 328.60 377.20 328.60 347.50 256.00" fill="none" stroke="#F7F4EF" stroke-width="25" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Reasonmint"><rect width="512" height="512" rx="116" fill="#1D5BD8"/><path d="M 122.9 343.0 L 240.6 343.0 L 240.6 184.3 L 348.2 184.3" fill="none" stroke="#FFFFFF" stroke-width="53.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="373.8" cy="184.3" r="53.8" fill="#FFFFFF"/></svg>

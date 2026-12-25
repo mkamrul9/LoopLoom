@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'looploom_theme.dart';
+import 'app_theme.dart';
 
 enum FeedbackCategory { bug, idea, question }
 
 Uri feedbackMailto(FeedbackCategory category, String message) {
   final subject = switch (category) {
-    FeedbackCategory.bug => 'LoopLoom bug report',
-    FeedbackCategory.idea => 'LoopLoom idea',
-    FeedbackCategory.question => 'LoopLoom question',
+    FeedbackCategory.bug => 'Reasonmint bug report',
+    FeedbackCategory.idea => 'Reasonmint idea',
+    FeedbackCategory.question => 'Reasonmint question',
   };
   return Uri(
     scheme: 'mailto',
@@ -74,7 +74,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
           child: ListView(
             padding: const EdgeInsets.all(24),
             children: [
-              const Text('HELP SHAPE LOOPLOOM', style: noteLabel),
+              const Text('Help shape Reasonmint', style: noteLabel),
               const SizedBox(height: 10),
               const Text(
                 'Tell us what you found.',
@@ -90,7 +90,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-              const Text('WHAT IS THIS ABOUT?', style: noteLabel),
+              const Text('What is this about?', style: noteLabel),
               const SizedBox(height: 10),
               Wrap(
                 spacing: 8,

@@ -1,15 +1,43 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:looploom/app.dart';
-import 'package:looploom/data/pilot_lessons.dart';
-import 'package:looploom/data/interview_lessons.dart';
-import 'package:looploom/data/code_specs.dart';
-import 'package:looploom/data/mastery300_curriculum.dart';
-import 'package:looploom/data/sprint_references.dart';
-import 'package:looploom/features/coaching/practice_screen.dart';
-import 'package:looploom/features/coaching/session_controller.dart';
-import 'package:looploom/domain/learner_preferences.dart';
-import 'package:looploom/domain/lesson.dart';
+import 'package:reasonmint/app.dart';
+import 'package:reasonmint/data/pilot_lessons.dart';
+import 'package:reasonmint/data/interview_lessons.dart';
+import 'package:reasonmint/data/code_specs.dart';
+import 'package:reasonmint/data/mastery300_curriculum.dart';
+import 'package:reasonmint/data/sprint_references.dart';
+import 'package:reasonmint/features/coaching/practice_screen.dart';
+import 'package:reasonmint/features/coaching/session_controller.dart';
+import 'package:reasonmint/domain/learner_preferences.dart';
+import 'package:reasonmint/domain/lesson.dart';
+
+Future<void> _openPath(WidgetTester tester, int track) async {
+  await tester.tap(find.text('Practice').last);
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const Key('change-path')));
+  await tester.pumpAndSettle();
+  final path = find.byKey(Key('path-$track'));
+  await tester.scrollUntilVisible(
+    path,
+    120,
+    scrollable: find
+        .descendant(
+          of: find.byType(BottomSheet),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(path);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
 
 void main() {
   testWidgets('phone roadmap filters to problems with code and cases', (
@@ -19,12 +47,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(LoopLoomApp(store: PracticeStore()));
-    await tester.tap(find.text('Problems'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Mastery · 300'));
-    await tester.tap(find.text('Mastery · 300'));
-    await tester.pumpAndSettle();
+    await tester.pumpWidget(ReasonmintApp(store: PracticeStore()));
+    await _openPath(tester, 4);
     final available = mastery300Entries
         .where(
           (entry) =>
@@ -32,18 +56,14 @@ void main() {
               sprintReferences.containsKey(entry.lesson.id),
         )
         .length;
-    await tester.ensureVisible(find.byKey(const Key('code-ready-filter')));
-    await tester.tap(find.byKey(const Key('code-ready-filter')));
-    await tester.pumpAndSettle();
-    expect(
-      find.textContaining('$available of 300 problems shown'),
-      findsOneWidget,
-    );
+    await _tapVisible(tester, find.byKey(const Key('toggle-filters')));
+    await _tapVisible(tester, find.byKey(const Key('code-ready-filter')));
+    expect(find.textContaining('$available of 300 problems'), findsOneWidget);
     await tester.ensureVisible(find.byType(TextField).first);
     await tester.enterText(find.byType(TextField).first, 'Ransom Note');
     await tester.pumpAndSettle();
-    expect(find.textContaining('1 of 300 problems shown'), findsOneWidget);
-    expect(find.text('CODE + CASES'), findsOneWidget);
+    expect(find.textContaining('1 of 300 problems'), findsOneWidget);
+    expect(find.textContaining('Test cases'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -91,17 +111,11 @@ void main() {
         session.advanceAfterSelfCheck();
       }
     }
-    await tester.pumpWidget(LoopLoomApp(store: store));
-    await tester.tap(find.text('Problems'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Intermediate · 27'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('1 of 27 self-reviewed'), findsOneWidget);
-    expect(find.text('Intermediate foundations'), findsOneWidget);
-    await tester.tap(find.text('Warm-ups · 3'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('1 of 3 self-reviewed'), findsOneWidget);
-    expect(find.text('Interview warm-ups'), findsOneWidget);
+    await tester.pumpWidget(ReasonmintApp(store: store));
+    await _openPath(tester, 1);
+    expect(find.textContaining('1 of 27 done'), findsOneWidget);
+    await _openPath(tester, 0);
+    expect(find.textContaining('1 of 3 done'), findsOneWidget);
   });
   testWidgets('phone opens FAANG-style roadmap and keeps its selection', (
     tester,
@@ -111,13 +125,9 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final store = PracticeStore();
-    await tester.pumpWidget(LoopLoomApp(store: store));
-    await tester.tap(find.text('Problems'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('FAANG-style · 48'));
-    await tester.tap(find.text('FAANG-style · 48'));
-    await tester.pumpAndSettle();
-    expect(find.text('FAANG-style coding prep'), findsOneWidget);
+    await tester.pumpWidget(ReasonmintApp(store: store));
+    await _openPath(tester, 7);
+    expect(find.text('Big-tech prep'), findsOneWidget);
     expect(find.text('Block 1 · Arrays & hashing'), findsOneWidget);
     expect(store.preferences.selectedTrack, 7);
     expect(tester.takeException(), isNull);
@@ -135,7 +145,7 @@ void main() {
         .saveReasoningDraft('Recover this draft');
     final backup = source.exportBackup();
     final target = PracticeStore();
-    await tester.pumpWidget(LoopLoomApp(store: target));
+    await tester.pumpWidget(ReasonmintApp(store: target));
     await tester.tap(find.byTooltip('Profile & settings'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
@@ -170,18 +180,17 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(LoopLoomApp(store: PracticeStore()));
+    await tester.pumpWidget(ReasonmintApp(store: PracticeStore()));
     expect(tester.takeException(), isNull);
-    await tester.ensureVisible(find.text('Start guided practice'));
+    await tester.ensureVisible(find.byKey(const Key('start-next')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Start guided practice'));
+    await tester.tap(find.byKey(const Key('start-next')));
     await tester.pumpAndSettle();
-    expect(find.text('3 steps · Focused'), findsOneWidget);
-    expect(find.text('5 steps · Guided'), findsOneWidget);
-    await tester.tap(find.text('5 steps · Guided'));
-    await tester.pumpAndSettle();
+    expect(find.text('Step 1 of 3'), findsOneWidget);
+    await _tapVisible(tester, find.byKey(const Key('change-steps')));
+    expect(find.text('Step 1 of 5'), findsOneWidget);
     expect(find.text('The problem'), findsOneWidget);
-    expect(find.text('Save my thinking'), findsOneWidget);
+    expect(find.text('Check my answer'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -194,14 +203,14 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final store = PracticeStore()
       ..preferences = const LearnerPreferences(textScale: 1.3);
-    await tester.pumpWidget(LoopLoomApp(store: store));
+    await tester.pumpWidget(ReasonmintApp(store: store));
     final homeException = tester.takeException();
     if (homeException is FlutterError) {
       debugPrint(homeException.toStringDeep());
     }
     expect(homeException, isNull);
-    await tester.ensureVisible(find.text('Start guided practice'));
-    await tester.tap(find.text('Start guided practice'));
+    await tester.ensureVisible(find.byKey(const Key('start-next')));
+    await tester.tap(find.byKey(const Key('start-next')));
     await tester.pumpAndSettle();
     expect(find.text('The problem'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -216,20 +225,44 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(LoopLoomApp(store: PracticeStore()));
+    await tester.pumpWidget(ReasonmintApp(store: PracticeStore()));
     expect(find.byType(NavigationRail), findsOneWidget);
-    await tester.tap(find.text('Problems'));
+    await _openPath(tester, 1);
+    expect(find.text('Intermediate'), findsOneWidget);
+    await _openPath(tester, 0);
+    expect(find.text('Warm-ups'), findsOneWidget);
+    await tester.tap(find.text('Progress'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Intermediate · 27'));
-    await tester.pumpAndSettle();
-    expect(find.text('Intermediate foundations'), findsOneWidget);
-    await tester.tap(find.text('Warm-ups · 3'));
-    await tester.pumpAndSettle();
-    expect(find.text('Interview warm-ups'), findsOneWidget);
-    await tester.tap(find.text('History'));
-    await tester.pumpAndSettle();
-    expect(find.text('Your first attempt starts here.'), findsOneWidget);
+    expect(find.text('Nothing here yet'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('answers in the short setup change the next problem', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final store = PracticeStore();
+    await tester.pumpWidget(ReasonmintApp(store: store));
+    expect(find.text('Contains Duplicate'), findsOneWidget);
+    await _tapVisible(tester, find.text('Find my path'));
+    await tester.tap(find.text('I’m new to this'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Start with Starter 30'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await _tapVisible(tester, find.text('Start with Starter 30'));
+    expect(store.preferences.selectedTrack, 2);
+    expect(find.text('Contains Duplicate'), findsNothing);
+    expect(find.text('The supply pair'), findsOneWidget);
+    // A change from another device shows up too.
+    await store.updatePreferences(store.preferences.copyWith(selectedTrack: 3));
+    await tester.pumpAndSettle();
+    expect(find.text('Contains Duplicate'), findsOneWidget);
   });
 
   testWidgets('starter roadmap includes all thirty available lessons', (
@@ -239,15 +272,11 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(LoopLoomApp(store: PracticeStore()));
-    await tester.tap(find.text('Problems'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Starter 30 · 30'));
-    await tester.pumpAndSettle();
+    await tester.pumpWidget(ReasonmintApp(store: PracticeStore()));
+    await _openPath(tester, 2);
     expect(find.text('Starter 30'), findsOneWidget);
-    expect(find.textContaining('0 of 30 self-reviewed'), findsOneWidget);
+    expect(find.textContaining('0 of 30 done'), findsOneWidget);
     expect(find.text('The supply pair'), findsOneWidget);
-    expect(find.text('Interview Mastery · 300'), findsOneWidget);
   });
 
   testWidgets('phone settings update coaching pace and default language', (
@@ -258,10 +287,10 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final store = PracticeStore();
-    await tester.pumpWidget(LoopLoomApp(store: store));
+    await tester.pumpWidget(ReasonmintApp(store: store));
     await tester.tap(find.byTooltip('Profile & settings'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Appearance & coaching'));
+    await tester.tap(find.text('Look & practice style'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Beginner'),
@@ -289,10 +318,10 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(LoopLoomApp(store: PracticeStore()));
-    await tester.tap(find.text('Problems'));
+    await tester.pumpWidget(ReasonmintApp(store: PracticeStore()));
+    await tester.tap(find.text('Practice'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('0 of 75 self-reviewed'), findsOneWidget);
+    expect(find.textContaining('0 of 75 done'), findsOneWidget);
     expect(find.text('Phase 1 · Sequences and search'), findsOneWidget);
     await tester.ensureVisible(find.text('Array scans & hashing'));
     await tester.tap(find.text('Array scans & hashing'));
@@ -306,33 +335,6 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('300 roadmap explains milestones and all pattern targets', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(LoopLoomApp(store: PracticeStore()));
-    await tester.tap(find.text('Problems'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Interview Mastery · 300'));
-    await tester.tap(find.text('Interview Mastery · 300'));
-    await tester.pumpAndSettle();
-    expect(
-      find.text('300 guided problems · 18 target pattern families'),
-      findsOneWidget,
-    );
-    expect(find.text('Core 75'), findsOneWidget);
-    expect(find.text('Core 150'), findsOneWidget);
-    expect(find.text('Breadth 250'), findsOneWidget);
-    expect(find.text('Mastery 300'), findsOneWidget);
-    expect(find.text('Advanced graphs'), findsOneWidget);
-    expect(find.text('Two-dimensional DP'), findsOneWidget);
-    expect(find.textContaining('PATTERN TARGETS · 300'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets('Mastery 300 opens its searchable guided problem path', (
     tester,
   ) async {
@@ -340,26 +342,17 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(LoopLoomApp(store: PracticeStore()));
-    await tester.tap(find.text('Problems'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Mastery · 300'));
-    await tester.tap(find.text('Mastery · 300'));
-    await tester.pumpAndSettle();
-    expect(find.text('Interview Mastery · 300'), findsNWidgets(2));
-    expect(find.textContaining('0 of 300 self-reviewed'), findsOneWidget);
-    expect(find.textContaining('300 problems'), findsOneWidget);
-    await tester.ensureVisible(find.text('Core 150 · 150'));
-    await tester.tap(find.text('Core 150 · 150'));
-    await tester.pumpAndSettle();
+    await tester.pumpWidget(ReasonmintApp(store: PracticeStore()));
+    await _openPath(tester, 4);
+    expect(find.text('All 300'), findsOneWidget);
+    expect(find.textContaining('0 of 300 done'), findsOneWidget);
+    expect(find.text('300 of 300 problems'), findsOneWidget);
+    await _tapVisible(tester, find.byKey(const Key('toggle-filters')));
+    await _tapVisible(tester, find.text('Core 150'));
     expect(find.textContaining('150 of 150 problems'), findsOneWidget);
-    await tester.ensureVisible(find.text('Breadth 250 · 250'));
-    await tester.tap(find.text('Breadth 250 · 250'));
-    await tester.pumpAndSettle();
+    await _tapVisible(tester, find.text('Breadth 250'));
     expect(find.textContaining('250 of 250 problems'), findsOneWidget);
-    await tester.ensureVisible(find.text('All · 300'));
-    await tester.tap(find.text('All · 300'));
-    await tester.pumpAndSettle();
+    await _tapVisible(tester, find.text('Breadth 250'));
     await tester.ensureVisible(find.byType(TextField).first);
     await tester.enterText(find.byType(TextField).first, 'Ransom Note');
     await tester.pumpAndSettle();
@@ -379,13 +372,11 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(LoopLoomApp(store: PracticeStore()));
-    await tester.ensureVisible(find.text('Start guided practice'));
-    await tester.tap(find.text('Start guided practice'));
+    await tester.pumpWidget(ReasonmintApp(store: PracticeStore()));
+    await tester.ensureVisible(find.byKey(const Key('start-next')));
+    await tester.tap(find.byKey(const Key('start-next')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('3 steps · Focused'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Focus'));
+    await tester.tap(find.byTooltip('Focus'));
     await tester.pumpAndSettle();
     expect(find.text('Problem & examples'), findsOneWidget);
     expect(find.text('The problem'), findsNothing);
@@ -394,7 +385,7 @@ void main() {
       find.byType(TextField),
       'I will compare the alternatives.',
     );
-    await tester.tap(find.text('Overview'));
+    await tester.tap(find.byTooltip('Show the problem'));
     await tester.pumpAndSettle();
     expect(find.text('The problem'), findsOneWidget);
     expect(

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../features/coaching/session_controller.dart';
-import 'looploom_theme.dart';
+import 'app_theme.dart';
 
 class SaveStatus extends StatelessWidget {
   const SaveStatus({super.key, required this.store, this.compact = false});
@@ -27,7 +27,7 @@ class SaveStatus extends StatelessWidget {
                     : store.saving
                     ? Icons.more_horiz
                     : Icons.check,
-                size: 13,
+                size: 15,
                 color: context.palette.muted,
               ),
               const SizedBox(width: 6),
@@ -37,9 +37,9 @@ class SaveStatus extends StatelessWidget {
                     : store.saving
                     ? 'Saving…'
                     : store.sessions.isEmpty
-                    ? 'LOCAL WORKBOOK'
-                    : 'Saved locally',
-                style: TextStyle(fontSize: 11, color: context.palette.muted),
+                    ? 'Saves as you go'
+                    : 'Saved',
+                style: TextStyle(fontSize: 14, color: context.palette.muted),
               ),
               if (retryable)
                 TextButton(

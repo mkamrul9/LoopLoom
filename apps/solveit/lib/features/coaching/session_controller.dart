@@ -68,6 +68,17 @@ Map<String, Object?> _map(Object? value) {
   return Map<String, Object?>.from(value);
 }
 
+/// When a saved attempt last changed. Older records did not store this.
+DateTime recordUpdatedAt(Map<String, Object?> record) {
+  for (final key in ['updatedAt', 'completedAt', 'startedAt']) {
+    if (record[key] case final String value) {
+      final parsed = DateTime.tryParse(value);
+      if (parsed != null) return parsed.toUtc();
+    }
+  }
+  return DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+}
+
 class SessionController extends ChangeNotifier {
   SessionController(
     this.lesson, {
@@ -89,6 +100,10 @@ class SessionController extends ChangeNotifier {
   final String id;
   final int attemptNumber;
   final DateTime startedAt;
+  late DateTime updatedAt = startedAt;
+
+  /// Set while a practice screen shows this attempt; sync leaves it alone.
+  bool open = false;
   final CoachProvider coach;
   final CoachingPace pace;
   CoachingStage _stage = CoachingStage.understand;
@@ -162,6 +177,7 @@ class SessionController extends ChangeNotifier {
 
   void _changed() {
     _revision++;
+    updatedAt = DateTime.now();
     notifyListeners();
   }
 
@@ -386,6 +402,7 @@ class SessionController extends ChangeNotifier {
     'lessonId': lesson.id,
     'attemptNumber': attemptNumber,
     'startedAt': startedAt.toUtc().toIso8601String(),
+    'updatedAt': updatedAt.toUtc().toIso8601String(),
     'completedAt': _completedAt?.toUtc().toIso8601String(),
     'recallConfidence': _recallConfidence?.name,
     'takeaway': _takeaway,
@@ -448,6 +465,7 @@ class SessionController extends ChangeNotifier {
     if (json['completedAt'] case final String completedAt) {
       session._completedAt = DateTime.parse(completedAt).toLocal();
     }
+    session.updatedAt = recordUpdatedAt(json).toLocal();
     if (json['recallConfidence'] case final String confidence) {
       session._recallConfidence = _enum(RecallConfidence.values, confidence);
     }
@@ -718,6 +736,66 @@ class PracticeStore extends ChangeNotifier {
     session.addListener(() => _scheduleSave(session));
   }
 
+  /// Every saved attempt, including ones this version cannot open.
+  Map<String, Map<String, Object?>> get syncRecords => {
+    for (final session in _sessions) session.id: session.toJson(),
+    ..._unavailableRecords,
+  };
+
+  bool isOpen(String id) =>
+      _sessions.any((session) => session.id == id && session.open);
+
+  /// Applies attempts another device saved or deleted. The caller has already
+  /// decided that these are newer than the local copies.
+  Future<void> applyRemote({
+    required Map<String, Map<String, Object?>> records,
+    required Set<String> deletedIds,
+    required List<Lesson> lessons,
+  }) async {
+    await flush();
+    if (saveFailed || _disposed) {
+      throw StateError('Save the current workbook before syncing.');
+    }
+    // Check everything before writing anything.
+    final opened = <String, SessionController?>{};
+    for (final MapEntry(key: id, value: record) in records.entries) {
+      final lesson = lessons
+          .where((item) => item.id == record['lessonId'])
+          .firstOrNull;
+      try {
+        opened[id] = lesson == null
+            ? null
+            : SessionController.restore(lesson, record, coach: coach);
+      } on FormatException {
+        opened[id] = null;
+      }
+    }
+    if (records.isNotEmpty) await repository.restoreDeleted(records);
+    for (final id in deletedIds.intersection(_recordIds)) {
+      await repository.deleteSession(id);
+    }
+    _sessions.removeWhere(
+      (session) =>
+          records.containsKey(session.id) || deletedIds.contains(session.id),
+    );
+    _unavailableRecords.removeWhere(
+      (id, _) => records.containsKey(id) || deletedIds.contains(id),
+    );
+    for (final MapEntry(key: id, value: session) in opened.entries) {
+      if (session == null) {
+        _unavailableRecords[id] = records[id]!;
+      } else {
+        _attach(session);
+      }
+      if (records[id]!['attemptNumber'] case final int number) {
+        _nextAttempt = max(_nextAttempt, number + 1);
+      }
+    }
+    unavailableAttempts = _unavailableRecords.length;
+    _sessions.sort((a, b) => a.startedAt.compareTo(b.startedAt));
+    notifyListeners();
+  }
+
   Set<String> get _recordIds => {
     ..._sessions.map((session) => session.id),
     ..._unavailableRecords.keys,
@@ -791,7 +869,7 @@ class PracticeStore extends ChangeNotifier {
         data['version'] != 1 ||
         data['sessions'] is! List) {
       throw const FormatException(
-        'Use a LoopLoom workbook backup (version 1).',
+        'Use a Reasonmint workbook backup (version 1).',
       );
     }
     final rows = data['sessions'] as List;
@@ -967,7 +1045,12 @@ class PracticeStore extends ChangeNotifier {
   }
 
   void _scheduleSave(SessionController session) {
-    if (_disposed || _clearing || _deleting.contains(session.id)) return;
+    if (_disposed ||
+        _clearing ||
+        _deleting.contains(session.id) ||
+        !_sessions.contains(session)) {
+      return;
+    }
     _pending[session.id] = session.toJson();
     saveFailed = false;
     _timer?.cancel();

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:looploom/app.dart';
-import 'package:looploom/data/pilot_lessons.dart';
-import 'package:looploom/data/session_repository.dart';
-import 'package:looploom/features/coaching/session_controller.dart';
-import 'package:looploom/features/essentials/shop_lab.dart';
+import 'package:reasonmint/app.dart';
+import 'package:reasonmint/data/pilot_lessons.dart';
+import 'package:reasonmint/data/session_repository.dart';
+import 'package:reasonmint/features/coaching/session_controller.dart';
+import 'package:reasonmint/features/essentials/shop_lab.dart';
 
 void main() {
   test('lab choices and related lesson links are complete', () {
@@ -32,8 +32,10 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final repository = MemorySessionRepository();
     final store = await PracticeStore.load(repository, pilotLessons);
-    await tester.pumpWidget(LoopLoomApp(store: store));
-    await tester.tap(find.text('Essentials'));
+    await tester.pumpWidget(ReasonmintApp(store: store));
+    await tester.tap(find.text('Learn'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Courses'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const Key('open-shop-lab')));
     await tester.pumpAndSettle();

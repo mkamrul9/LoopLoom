@@ -30,7 +30,7 @@ class PatternDiagram extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'VISUAL TRACE',
+            'Visual trace',
             style: noteLabel.copyWith(color: context.palette.muted),
           ),
           const SizedBox(height: 14),

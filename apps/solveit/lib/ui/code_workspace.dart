@@ -7,7 +7,7 @@ import '../data/mastery300_curriculum.dart';
 import '../data/sprint_references.dart';
 import '../domain/lesson.dart';
 import '../features/coaching/session_controller.dart';
-import 'looploom_theme.dart';
+import 'app_theme.dart';
 import 'reference_run_panel.dart';
 
 class CodeWorkspace extends StatelessWidget {
@@ -130,7 +130,7 @@ class CodeWorkspace extends StatelessWidget {
                 Text(
                   blindEntry.hasReferenceCases
                       ? '${blind75ByLessonId.containsKey(lessonId) ? 'Blind 75' : 'Mastery 300'} · ${blindEntry.difficulty}'
-                      : 'LoopLoom practice draft · ${blindEntry.difficulty}',
+                      : 'Reasonmint practice draft · ${blindEntry.difficulty}',
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
@@ -138,7 +138,7 @@ class CodeWorkspace extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'This is an independently written study prompt. The official page has LeetCode’s canonical statement and judge. A configured private runner receives your draft only when you tap Run. LoopLoom does not submit to LeetCode or sync results; adapt the signature when you submit there.',
+                  'This is an independently written study prompt. The official page has LeetCode’s canonical statement and judge. A configured private runner receives your draft only when you tap Run. Reasonmint does not submit to LeetCode or sync results; adapt the signature when you submit there.',
                   style: TextStyle(
                     fontSize: 14,
                     height: 1.55,
@@ -326,7 +326,7 @@ class CodeWorkspace extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        const Text('EXPECTED', style: noteLabel),
+                        const Text('Expected', style: noteLabel),
                         const SizedBox(height: 4),
                         SelectableText(
                           item.expected,

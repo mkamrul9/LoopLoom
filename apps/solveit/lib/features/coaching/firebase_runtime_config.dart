@@ -56,10 +56,10 @@ class FirebaseRuntimeConfig {
 
   static bool get isConfigured => currentPlatformOptions != null;
 
-  static Future<void> initializeForAi() async {
+  static Future<void> initialize() async {
     final options = currentPlatformOptions;
     if (options == null) {
-      throw StateError('Firebase AI configuration is missing for this app.');
+      throw StateError('Firebase configuration is missing for this app.');
     }
     if (Firebase.apps.isEmpty) {
       await Firebase.initializeApp(options: options);

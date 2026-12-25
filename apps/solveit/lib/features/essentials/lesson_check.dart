@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../features/coaching/session_controller.dart';
-import '../../ui/looploom_theme.dart';
+import '../../ui/app_theme.dart';
 
 class LessonCheck extends StatefulWidget {
   const LessonCheck({

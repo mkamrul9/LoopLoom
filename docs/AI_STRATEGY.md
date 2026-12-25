@@ -1,5 +1,7 @@
 # Can we use free or local AI?
 
+> Current state: a small tuned model now ships inside the app. See [the in-app coach](ON_DEVICE_COACH.md). The notes below are earlier planning for larger models.
+
 Yes for development and limited operation. There is no reliable promise of unlimited, high-quality public AI at zero cost. Open-weight models still require hardware, electricity, hosting, operations, and license review.
 
 ## Confirmed zero-spend development policy

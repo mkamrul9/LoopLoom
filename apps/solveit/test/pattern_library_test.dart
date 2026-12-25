@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:looploom/app.dart';
-import 'package:looploom/data/mastery300_curriculum.dart';
-import 'package:looploom/domain/lesson.dart';
-import 'package:looploom/features/coaching/session_controller.dart';
-import 'package:looploom/features/patterns/pattern_library.dart';
+import 'package:reasonmint/app.dart';
+import 'package:reasonmint/data/mastery300_curriculum.dart';
+import 'package:reasonmint/domain/lesson.dart';
+import 'package:reasonmint/features/coaching/session_controller.dart';
+import 'package:reasonmint/features/patterns/pattern_library.dart';
 
 void main() {
   test('the standalone learning curriculum covers its own families', () {
@@ -90,8 +90,8 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final store = PracticeStore();
-    await tester.pumpWidget(LoopLoomApp(store: store));
-    await tester.tap(find.text('Patterns'));
+    await tester.pumpWidget(ReasonmintApp(store: store));
+    await tester.tap(find.text('Learn'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Hash map lookup'));
     await tester.pumpAndSettle();

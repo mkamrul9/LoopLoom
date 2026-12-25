@@ -5,7 +5,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $appDirectory = Join-Path $PSScriptRoot '..\apps\solveit'
 $config = Join-Path $appDirectory 'firebase.ai.json'
-$arguments = @('build', 'web', '--release', '--no-pub')
+# Serve the drawing engine from our own site so the app also starts offline.
+$arguments = @('build', 'web', '--release', '--no-pub', '--no-web-resources-cdn')
 if (Test-Path -LiteralPath $config) {
   $arguments += '--dart-define-from-file=firebase.ai.json'
 }

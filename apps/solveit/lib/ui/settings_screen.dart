@@ -3,13 +3,15 @@ import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../domain/learner_preferences.dart';
 import '../domain/lesson.dart';
+import '../features/account/account_controller.dart';
+import '../features/account/account_screen.dart';
 import '../features/coaching/session_controller.dart';
 import '../features/coaching/firebase_ai_coach_provider.dart';
 import '../features/coaching/reference_runner.dart';
 import 'backup_screen.dart';
 import 'readable_surface.dart';
 import 'save_status.dart';
-import 'looploom_theme.dart';
+import 'app_theme.dart';
 import 'feedback_screen.dart';
 
 enum SettingsSection { profile, aiCoach, codeRunner, appearance, data, support }
@@ -191,7 +193,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Allow Gemini AI coaching?'),
         content: const Text(
-          'When you tap Ask AI, LoopLoom sends your current answer and a short problem context to Google Gemini. It does not send answers in the background. Gemini’s free tier may use submitted content to improve Google products. Do not include personal or confidential information. AI feedback is a suggestion, not a test result.',
+          'When you tap Ask AI, Reasonmint sends your current answer and a short problem context to Google Gemini. It does not send answers in the background. Gemini’s free tier may use submitted content to improve Google products. Do not include personal or confidential information. AI feedback is a suggestion, not a test result.',
         ),
         actions: [
           TextButton(
@@ -310,7 +312,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _sectionHeading(String label, String title, String subtitle) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(label.toUpperCase(), style: noteLabel),
+      Text(label, style: noteLabel),
       const SizedBox(height: 8),
       Text(
         title,
@@ -326,7 +328,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _profileCard() {
     final name = _name.text.trim();
-    final initial = name.isEmpty ? 'L' : name.substring(0, 1).toUpperCase();
+    final initial = name.isEmpty ? 'R' : name.substring(0, 1).toUpperCase();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
@@ -376,10 +378,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     SettingsSection.profile => 'Profile & goals',
     SettingsSection.aiCoach => 'AI coach',
     SettingsSection.codeRunner => 'Code runner',
-    SettingsSection.appearance => 'Appearance',
+    SettingsSection.appearance => 'Look & practice style',
     SettingsSection.data => 'Data & privacy',
     SettingsSection.support => 'Help & feedback',
-    null => 'Profile',
+    null => 'Settings',
   };
 
   Future<void> _openSection(SettingsSection section) =>
@@ -417,67 +419,101 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ),
   );
 
-  List<Widget> _hubChildren() => [
-    const Text('YOUR STUDY SPACE', style: noteLabel),
-    const SizedBox(height: 6),
-    const Text(
-      'Profile',
-      style: TextStyle(
-        fontSize: 28,
-        fontWeight: FontWeight.w600,
-        letterSpacing: -.6,
+  Widget _accountTile(AccountController account) => Card(
+    margin: EdgeInsets.zero,
+    clipBehavior: Clip.antiAlias,
+    child: ListTile(
+      key: const Key('open-account'),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+      leading: Icon(
+        account.user == null
+            ? Icons.cloud_upload_outlined
+            : Icons.cloud_done_outlined,
+        color: context.palette.accent,
       ),
+      title: Text(
+        account.user == null ? 'Sign in' : 'Account',
+        style: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+      subtitle: Text(
+        switch ((account.user, account.status)) {
+          (null, _) => 'Back up your work',
+          (_, SyncStatus.failed) => 'Not backed up yet',
+          (_, SyncStatus.differentAccount) => 'Needs your attention',
+          (final user?, _) => user.email,
+        },
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => const AccountScreen())),
     ),
-    const SizedBox(height: 14),
-    _profileCard(),
-    const SizedBox(height: 20),
-    _settingsTile(
-      section: SettingsSection.profile,
-      icon: Icons.person_outline,
-      title: 'Profile & goals',
-      subtitle: 'Experience, interview target, and study plan',
-    ),
-    const SizedBox(height: 9),
-    _settingsTile(
-      section: SettingsSection.appearance,
-      icon: Icons.tune,
-      title: 'Appearance & coaching',
-      subtitle:
-          '${store.preferences.appearance.label} theme · ${store.preferences.preferredLanguage.label}',
-    ),
-    const SizedBox(height: 9),
-    _settingsTile(
-      section: SettingsSection.aiCoach,
-      icon: Icons.forum_outlined,
-      title: 'AI coach',
-      subtitle: store.preferences.aiCoachConsent
-          ? 'AI feedback is enabled'
-          : 'Manage optional AI feedback',
-    ),
-    const SizedBox(height: 9),
-    _settingsTile(
-      section: SettingsSection.codeRunner,
-      icon: Icons.terminal,
-      title: 'Code runner',
-      subtitle: store.preferences.runnerAddress.isEmpty
-          ? 'Connect your self-hosted runner'
-          : 'Runner connection settings',
-    ),
-    const SizedBox(height: 9),
-    _settingsTile(
-      section: SettingsSection.data,
-      icon: Icons.shield_outlined,
-      title: 'Data & privacy',
-      subtitle: 'Workbook, backup, and privacy controls',
-    ),
-    const SizedBox(height: 9),
-    _settingsTile(
-      section: SettingsSection.support,
-      icon: Icons.chat_bubble_outline,
-      title: 'Help & feedback',
-      subtitle: 'Report a bug or share an idea',
-    ),
-  ];
+  );
+
+  List<Widget> _hubChildren() {
+    final account = AccountScope.of(context);
+    return [
+      if (account != null) ...[
+        _accountTile(account),
+        const SizedBox(height: 20),
+      ],
+      _settingsTile(
+        section: SettingsSection.profile,
+        icon: Icons.flag_outlined,
+        title: 'Profile & goals',
+        subtitle:
+            '${store.preferences.weeklyGoalDays} days a week, ${store.preferences.dailyGoalMinutes} min',
+      ),
+      const SizedBox(height: 9),
+      _settingsTile(
+        section: SettingsSection.appearance,
+        icon: Icons.tune,
+        title: 'Look & practice style',
+        subtitle:
+            '${store.preferences.appearance.label} theme, ${store.preferences.preferredLanguage.label}',
+      ),
+      const SizedBox(height: 9),
+      _settingsTile(
+        section: SettingsSection.data,
+        icon: Icons.shield_outlined,
+        title: 'Data & privacy',
+        subtitle: 'Backup files and privacy',
+      ),
+      const SizedBox(height: 9),
+      _settingsTile(
+        section: SettingsSection.support,
+        icon: Icons.chat_bubble_outline,
+        title: 'Help & feedback',
+        subtitle: 'Bugs, ideas, questions',
+      ),
+      const SizedBox(height: 16),
+      ExpansionTile(
+        title: const Text('Advanced'),
+        childrenPadding: const EdgeInsets.only(bottom: 8),
+        children: [
+          if (store.coach.enabled) ...[
+            _settingsTile(
+              section: SettingsSection.aiCoach,
+              icon: Icons.forum_outlined,
+              title: 'Gemini feedback',
+              subtitle: store.preferences.aiCoachConsent ? 'On' : 'Off',
+            ),
+            const SizedBox(height: 9),
+          ],
+          _settingsTile(
+            section: SettingsSection.codeRunner,
+            icon: Icons.terminal,
+            title: 'Code runner',
+            subtitle: store.preferences.runnerAddress.isEmpty
+                ? 'Run code on your own computer'
+                : 'Connected address saved',
+          ),
+        ],
+      ),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -490,22 +526,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 36),
           children: [
             if (widget.section == null) ..._hubChildren(),
-            if (widget.section != null) ...[
-              Text(
-                'SETTINGS',
-                style: noteLabel.copyWith(color: context.palette.accent),
-              ),
-              const SizedBox(height: 7),
-              Text(switch (widget.section!) {
-                SettingsSection.profile => 'Set a goal that fits you.',
-                SettingsSection.aiCoach => 'Choose how AI can help.',
-                SettingsSection.codeRunner => 'Run code on your own machine.',
-                SettingsSection.appearance => 'Make practice comfortable.',
-                SettingsSection.data => 'Your workbook stays yours.',
-                SettingsSection.support => 'We’re listening.',
-              }, style: TextStyle(fontSize: 16, color: context.palette.muted)),
-              const SizedBox(height: 20),
-            ],
             if (widget.section == SettingsSection.profile) ...[
               _profileCard(),
               const SizedBox(height: 24),
@@ -536,7 +556,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: 20),
-              const Text('YOUR CURRENT EXPERIENCE', style: noteLabel),
+              const Text('Your current experience', style: noteLabel),
               const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
@@ -562,7 +582,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 style: TextStyle(fontSize: 14, color: context.palette.muted),
               ),
               const SizedBox(height: 20),
-              const Text('TARGET INTERVIEW DATE', style: noteLabel),
+              const Text('Target interview date', style: noteLabel),
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed: _chooseTargetDate,
@@ -585,7 +605,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
               const SizedBox(height: 20),
-              const Text('PRACTICE DAYS EACH WEEK', style: noteLabel),
+              const Text('Practice days each week', style: noteLabel),
               const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
@@ -602,7 +622,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     .toList(),
               ),
               const SizedBox(height: 20),
-              const Text('DAILY PRACTICE TARGET', style: noteLabel),
+              const Text('Daily practice target', style: noteLabel),
               const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
@@ -679,7 +699,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: 12),
               Text(
-                'LoopLoom respects your device text setting as well.',
+                'Reasonmint respects your device text setting as well.',
                 style: TextStyle(fontSize: 14, color: context.palette.muted),
               ),
             ],
@@ -884,7 +904,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: 18),
-              const Text('DEFAULT CODE LANGUAGE', style: noteLabel),
+              const Text('Default code language', style: noteLabel),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
@@ -912,7 +932,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _sectionHeading(
                 'Your data',
                 'Private by default',
-                'LoopLoom currently works without an online account. Practice history, profile details, and settings remain in this workbook on this device.',
+                AccountScope.of(context)?.user == null
+                    ? 'Your work is saved on this device only. Sign in if you want a backup online.'
+                    : 'Your work is saved on this device and backed up to your account.',
               ),
               const SizedBox(height: 14),
               if (kIsWeb) ...[
@@ -925,10 +947,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   child: const Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('INSTALL ON YOUR PHONE', style: noteLabel),
+                      Text('Install on your phone', style: noteLabel),
                       SizedBox(height: 8),
                       Text(
-                        'Open your browser menu and choose Install app or Add to Home Screen. LoopLoom then opens like an app. Download the lessons once while online before practicing offline.',
+                        'Open your browser menu and choose Install app or Add to Home Screen. Reasonmint then opens like an app. Download the lessons once while online before practicing offline.',
                         style: TextStyle(fontSize: 15, height: 1.55),
                       ),
                     ],
@@ -964,7 +986,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _sectionHeading(
                 'Privacy & data',
                 'Your workbook stays yours',
-                'Review how LoopLoom handles study data and clear this device when you need to.',
+                'Review how Reasonmint handles study data and clear this device when you need to.',
               ),
               const SizedBox(height: 14),
               OutlinedButton.icon(
@@ -978,11 +1000,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 style: TextStyle(fontSize: 14, color: context.palette.muted),
               ),
               const SizedBox(height: 18),
-              TextButton.icon(
-                onPressed: _clearingWorkbook ? null : _clearWorkbook,
-                icon: const Icon(Icons.delete_outline),
-                label: const Text('Clear local workbook'),
-              ),
+              if (AccountScope.of(context)?.user != null)
+                Text(
+                  'To remove your work from this device, sign out of your account.',
+                  style: TextStyle(color: context.palette.muted),
+                )
+              else
+                TextButton.icon(
+                  onPressed: _clearingWorkbook ? null : _clearWorkbook,
+                  icon: const Icon(Icons.delete_outline),
+                  label: const Text('Clear local workbook'),
+                ),
             ],
             if (widget.section == SettingsSection.support) ...[
               const SizedBox(height: 32),
@@ -991,7 +1019,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _sectionHeading(
                 'Support',
                 'Feedback & contact',
-                'Report a bug, share an idea, or contact the LoopLoom team.',
+                'Report a bug, share an idea, or contact the Reasonmint team.',
               ),
               const SizedBox(height: 14),
               OutlinedButton.icon(
@@ -1004,6 +1032,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                 icon: const Icon(Icons.feedback_outlined),
                 label: const Text('Feedback & contact'),
+              ),
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: () => showLicensePage(
+                  context: context,
+                  applicationName: 'Reasonmint',
+                ),
+                child: const Text('Open-source licenses'),
               ),
             ],
           ],

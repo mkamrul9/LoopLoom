@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:looploom/app.dart';
-import 'package:looploom/data/pilot_lessons.dart';
-import 'package:looploom/features/coaching/session_controller.dart';
+import 'package:reasonmint/app.dart';
+import 'package:reasonmint/data/pilot_lessons.dart';
+import 'package:reasonmint/features/coaching/session_controller.dart';
 
 void main() {
-  testWidgets('History opens and edits a saved reflection takeaway', (
+  testWidgets('Progress opens and edits a saved reflection takeaway', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1280, 900);
@@ -26,11 +26,11 @@ void main() {
     }
     session.saveTakeaway('Use distinct indices.');
 
-    await tester.pumpWidget(LoopLoomApp(store: store));
-    await tester.tap(find.text('History'));
+    await tester.pumpWidget(ReasonmintApp(store: store));
+    await tester.tap(find.text('Progress'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Insights & mistakes'));
-    await tester.tap(find.text('Insights & mistakes'));
+    await tester.ensureVisible(find.text('Your takeaways'));
+    await tester.tap(find.text('Your takeaways'));
     await tester.pumpAndSettle();
     expect(find.text('Use distinct indices.'), findsOneWidget);
     await tester.tap(find.text('Use distinct indices.'));

@@ -4,15 +4,16 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../data/mastery300_curriculum.dart';
 import '../../data/sprint_references.dart';
 import '../../domain/lesson.dart';
-import '../../ui/looploom_theme.dart';
+import '../../ui/app_theme.dart';
 import '../../ui/save_status.dart';
 import '../../ui/takeaway_dialog.dart';
 import '../../ui/code_workspace.dart';
 import '../../ui/readable_surface.dart';
 import 'firebase_ai_coach_provider.dart';
+import 'on_device_coach.dart';
 import 'session_controller.dart';
 
-enum _StepTool { revise, explanation, walkthrough }
+enum _StepTool { explanation, walkthrough }
 
 class PracticeScreen extends StatefulWidget {
   const PracticeScreen({super.key, required this.session, required this.store});
@@ -35,12 +36,27 @@ class _PracticeScreenState extends State<PracticeScreen> {
   @override
   void initState() {
     super.initState();
+    session.open = true;
     editor.text = session.draft;
     composer.text = session.reasoningDraft;
+    if (AnswerReader.loaded == null) {
+      unawaited(
+        AnswerReader.load().then((reader) {
+          if (mounted && reader != null) setState(() {});
+        }),
+      );
+    }
+    // Start with the short path; the learner can switch before answering.
+    if (session.stepCount == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) session.chooseStepCount(3);
+      });
+    }
   }
 
   @override
   void dispose() {
+    session.open = false;
     unawaited(widget.store.flush());
     _aiProgressTimer?.cancel();
     composer.dispose();
@@ -241,7 +257,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Allow Gemini to review this answer?'),
         content: const Text(
-          'When you choose Ask AI, this answer and a short problem context are sent to Google Gemini. LoopLoom does not upload practice in the background. Gemini’s free tier may use submitted content to improve Google products. Avoid personal or confidential information. The AI cannot run or verify your code.',
+          'When you choose Ask AI, this answer and a short problem context are sent to Google Gemini. Reasonmint does not upload practice in the background. Gemini’s free tier may use submitted content to improve Google products. Avoid personal or confidential information. The AI cannot run or verify your code.',
         ),
         actions: [
           TextButton(
@@ -313,36 +329,6 @@ class _PracticeScreenState extends State<PracticeScreen> {
     }
   }
 
-  bool get _reviewedCurrentStep {
-    if (!session.checkpointReady) return false;
-    final messages = session.messages;
-    final checkpoint = messages.lastIndexWhere(
-      (message) => message.kind == MessageKind.checkpoint,
-    );
-    if (checkpoint < 0) return false;
-    return messages
-        .skip(checkpoint + 1)
-        .any(
-          (message) =>
-              message.kind == MessageKind.feedback ||
-              (message.kind == MessageKind.offlineCoach &&
-                  message.text.startsWith('Self-check for ')),
-        );
-  }
-
-  Future<void> _reviewOffline() async {
-    if (session.reviewing || !session.checkpointReady) return;
-    final guidance =
-        'Self-check for ${session.stage.label.toLowerCase()}\n\n'
-        '${session.selfCheck}\n\n'
-        'Compare this with your saved thinking. What holds up, and what would you revise? '
-        'This guide cannot judge whether your answer is correct.';
-    session.addOfflineGuidance(guidance);
-    unawaited(widget.store.flush());
-    await _showGuidance('Review your thinking', guidance);
-    if (mounted) revealTarget(checkpointKey);
-  }
-
   void revealTarget(GlobalKey target) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final targetContext = target.currentContext;
@@ -410,7 +396,8 @@ class _PracticeScreenState extends State<PracticeScreen> {
                 }
               },
             ),
-            TextButton.icon(
+            IconButton(
+              tooltip: focusView ? 'Show the problem' : 'Focus',
               onPressed: () {
                 session.toggleFocus();
                 revealTarget(questionKey);
@@ -419,9 +406,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
                 focusView
                     ? Icons.fullscreen_exit
                     : Icons.center_focus_strong_outlined,
-                size: 18,
               ),
-              label: Text(focusView ? 'Overview' : 'Focus'),
             ),
             const SizedBox(width: 8),
           ],
@@ -468,17 +453,11 @@ class _PracticeScreenState extends State<PracticeScreen> {
                         )
                       : Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: session.stepCount == null
-                              ? [
-                                  _coaching(),
-                                  const SizedBox(height: 24),
-                                  problem,
-                                ]
-                              : [
-                                  problem,
-                                  const SizedBox(height: 28),
-                                  _coaching(),
-                                ],
+                          children: [
+                            problem,
+                            const SizedBox(height: 28),
+                            _coaching(),
+                          ],
                         ),
                 ),
               ),
@@ -492,7 +471,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
   Widget _problem() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(session.lesson.pattern.toUpperCase(), style: noteLabel),
+      Text(session.lesson.pattern, style: noteLabel),
       if (mastery300ByLessonId.containsKey(session.lesson.id)) ...[
         const SizedBox(height: 8),
         Align(
@@ -531,7 +510,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('EXAMPLE / 01', style: noteLabel),
+            const Text('Example', style: noteLabel),
             const SizedBox(height: 10),
             SelectableText(
               session.lesson.example,
@@ -654,11 +633,11 @@ class _PracticeScreenState extends State<PracticeScreen> {
     return switch (message.kind) {
       MessageKind.feedback => 'AI coach',
       MessageKind.error => 'AI coach · connection issue',
-      MessageKind.offlineCoach => 'Offline coach',
+      MessageKind.offlineCoach => 'Coach',
       MessageKind.hint => 'Hint',
       MessageKind.solution => 'Explanation',
       MessageKind.checkpoint => 'Self-check',
-      MessageKind.question => 'LoopLoom',
+      MessageKind.question => 'Reasonmint',
       MessageKind.note => 'Session note',
     };
   }
@@ -707,12 +686,6 @@ class _PracticeScreenState extends State<PracticeScreen> {
       tooltip: 'Open step tools',
       onSelected: (tool) {
         switch (tool) {
-          case _StepTool.revise:
-            if (session.stage == CoachingStage.code) {
-              _reviseCode();
-            } else {
-              _reviseThinking();
-            }
           case _StepTool.explanation:
             reveal();
           case _StepTool.walkthrough:
@@ -720,19 +693,6 @@ class _PracticeScreenState extends State<PracticeScreen> {
         }
       },
       itemBuilder: (context) => [
-        PopupMenuItem(
-          value: _StepTool.revise,
-          enabled: !session.reviewing,
-          child: ListTile(
-            dense: true,
-            leading: const Icon(Icons.edit_outlined),
-            title: Text(
-              session.stage == CoachingStage.code
-                  ? 'Edit code'
-                  : 'Revise thinking',
-            ),
-          ),
-        ),
         PopupMenuItem(
           value: _StepTool.explanation,
           enabled: !session.reviewing,
@@ -767,12 +727,12 @@ class _PracticeScreenState extends State<PracticeScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Step tools',
+                    'Need more help?',
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),
                   SizedBox(height: 2),
                   Text(
-                    'Revise, explain, or trace an example',
+                    'See the explanation or walk through the example',
                     style: TextStyle(fontSize: 13),
                   ),
                 ],
@@ -785,93 +745,87 @@ class _PracticeScreenState extends State<PracticeScreen> {
     ),
   );
 
-  Widget _choosePracticePath() => Container(
-    padding: const EdgeInsets.all(20),
-    decoration: BoxDecoration(
-      color: context.palette.sheet,
-      border: Border.all(color: context.palette.line),
-      borderRadius: BorderRadius.circular(14),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text('HOW WOULD YOU LIKE TO PRACTICE?', style: noteLabel),
-        const SizedBox(height: 8),
-        const Text(
-          'Choose your pace for this attempt.',
-          style: TextStyle(fontSize: 21, fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'You can change this before saving your first answer.',
-          style: TextStyle(fontSize: 14, color: context.palette.muted),
-        ),
-        const SizedBox(height: 18),
-        _pathChoice(
-          count: 3,
-          title: '3 steps · Focused',
-          description: 'Understand, plan, then code.',
-          icon: Icons.bolt_outlined,
-        ),
-        const SizedBox(height: 10),
-        _pathChoice(
-          count: 5,
-          title: '5 steps · Guided',
-          description: 'Add a dry run and a final reflection.',
-          icon: Icons.route_outlined,
-        ),
-      ],
-    ),
-  );
-
-  Widget _pathChoice({
-    required int count,
-    required String title,
-    required String description,
-    required IconData icon,
-  }) => Material(
-    color: count == 3 ? context.palette.accentWash : context.palette.recess,
-    borderRadius: BorderRadius.circular(10),
-    child: InkWell(
-      borderRadius: BorderRadius.circular(10),
-      onTap: () {
-        session.chooseStepCount(count);
-        unawaited(widget.store.flush());
-      },
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
-        child: Row(
-          children: [
-            Icon(icon, color: context.palette.accent),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(description, style: const TextStyle(fontSize: 14)),
-                ],
-              ),
-            ),
-            const Icon(Icons.arrow_forward, size: 18),
-          ],
-        ),
+  Widget _coachCard() {
+    final reader = AnswerReader.loaded;
+    final notes = reader == null
+        ? null
+        : coachNotes(
+            reader: reader,
+            lesson: session.lesson,
+            stage: session.stage,
+            answer: session.answerForReview,
+          );
+    return Container(
+      key: checkpointKey,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: context.palette.accentWash,
+        borderRadius: BorderRadius.circular(16),
       ),
-    ),
-  );
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Your coach',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 10),
+          if (notes == null)
+            const Text('Your answer is saved. Compare it with the check below.')
+          else ...[
+            for (final point in notes.points)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  children: [
+                    Icon(
+                      point.noticed
+                          ? Icons.check_circle
+                          : Icons.radio_button_unchecked,
+                      size: 20,
+                      color: point.noticed
+                          ? context.palette.accent
+                          : context.palette.muted,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        point.noticed
+                            ? point.label
+                            : '${point.label}: not spotted yet',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (notes.remark case final remark?) ...[
+              const SizedBox(height: 6),
+              Text(remark),
+            ],
+            const SizedBox(height: 10),
+            Text(
+              notes.question,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+            ),
+          ],
+          const SizedBox(height: 14),
+          Text(
+            'Check yourself: ${session.selfCheck}',
+            style: const TextStyle(fontSize: 15, height: 1.5),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'The coach works on your device. It looks for ideas and can miss some; it doesn’t decide if you’re right.',
+            style: TextStyle(fontSize: 13, color: context.palette.muted),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _coaching() {
-    if (session.stepCount == null) return _choosePracticePath();
     final complete = session.stage == CoachingStage.complete;
     final saved = session.checkpointReady;
-    final reviewed = _reviewedCurrentStep;
     final steps = session.learningSteps;
     final stepNumber = session.currentStepNumber;
     return Column(
@@ -890,11 +844,12 @@ class _PracticeScreenState extends State<PracticeScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        complete ? 'SELF-REVIEW COMPLETE' : 'YOUR NEXT STEP',
+                        complete
+                            ? 'Finished'
+                            : 'Step $stepNumber of ${steps.length}',
                         style: noteLabel,
                       ),
                     ),
-                    Text('$stepNumber / ${steps.length}', style: noteLabel),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -922,19 +877,24 @@ class _PracticeScreenState extends State<PracticeScreen> {
             ),
           ),
         ),
-        const SizedBox(height: 24),
-        if (!complete && session.canChangeStepCount) ...[
+        if (!complete && session.canChangeStepCount)
           Align(
-            alignment: Alignment.centerRight,
+            alignment: Alignment.centerLeft,
             child: TextButton(
+              key: const Key('change-steps'),
+              style: TextButton.styleFrom(padding: EdgeInsets.zero),
               onPressed: () {
-                session.chooseStepCount(null);
+                session.chooseStepCount(steps.length == 3 ? 5 : 3);
                 unawaited(widget.store.flush());
               },
-              child: Text('${steps.length} steps · Change'),
+              child: Text(
+                steps.length == 3
+                    ? 'Add a dry run and reflection'
+                    : 'Use the short version',
+              ),
             ),
           ),
-        ],
+        const SizedBox(height: 14),
         Container(
           key: questionKey,
           child: AnimatedSwitcher(
@@ -956,7 +916,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  complete ? 'Keep the insight.' : '${session.stage.label}.',
+                  complete ? 'Done!' : session.stage.label,
                   style: const TextStyle(
                     fontSize: 30,
                     fontWeight: FontWeight.w500,
@@ -966,7 +926,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
                 const SizedBox(height: 14),
                 Text(
                   complete
-                      ? 'Attempt saved as self-reviewed. Your code has no verified test verdict yet.'
+                      ? 'Nice work. This problem is saved and will come back for review.'
                       : session.question,
                   style: const TextStyle(fontSize: 16, height: 1.7),
                 ),
@@ -984,7 +944,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Your answer sets the next recall date. You can change it later.',
+            'This decides when you see it again.',
             style: TextStyle(fontSize: 14, color: context.palette.muted),
           ),
           const SizedBox(height: 10),
@@ -1010,7 +970,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
               case final assignment?) ...[
             const SizedBox(height: 10),
             Text(
-              'Next recall in ${assignment.intervalDays} ${assignment.intervalDays == 1 ? 'day' : 'days'} · self-assessed practice',
+              'Back in ${assignment.intervalDays} ${assignment.intervalDays == 1 ? 'day' : 'days'}',
               style: TextStyle(fontSize: 14, color: context.palette.muted),
             ),
           ],
@@ -1047,7 +1007,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
             },
             editorAction: FilledButton(
               onPressed: session.reviewing ? null : _saveCodeForSelfReview,
-              child: const Text('Save code for self-review'),
+              child: const Text('Check my code'),
             ),
           ),
         ] else if (!complete && !saved) ...[
@@ -1060,8 +1020,8 @@ class _PracticeScreenState extends State<PracticeScreen> {
             textCapitalization: TextCapitalization.sentences,
             style: const TextStyle(fontSize: 16, height: 1.65),
             decoration: const InputDecoration(
-              labelText: 'Talk through your thinking',
-              hintText: 'Start with the idea, then explain why it works.',
+              labelText: 'Your answer',
+              hintText: 'Plain words are fine.',
               alignLabelWithHint: true,
             ),
           ),
@@ -1074,79 +1034,43 @@ class _PracticeScreenState extends State<PracticeScreen> {
                     session.submit(composer.text);
                     unawaited(widget.store.flush());
                     composer.clear();
+                    revealTarget(checkpointKey);
                   },
             icon: const Icon(Icons.arrow_forward, size: 18),
-            label: const Text('Save my thinking'),
+            label: const Text('Check my answer'),
           ),
         ],
-        if (saved && !reviewed) ...[
-          const Text(
-            'Thinking saved. Choose how to review it.',
-            style: TextStyle(fontSize: 16, height: 1.5),
-          ),
-          const SizedBox(height: 12),
-          if (session.coach.enabled) ...[
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: context.palette.accent,
-                backgroundColor: context.palette.accentWash,
-                side: BorderSide(color: context.palette.accent),
-                minimumSize: const Size.fromHeight(46),
-              ),
-              onPressed: session.reviewing ? null : _requestAiReview,
-              icon: session.reviewing
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.chat_bubble_outline, size: 18),
-              label: Text(
-                !session.reviewing
-                    ? 'Review with AI'
-                    : _aiWaitSeconds >= 15
-                    ? 'Still waiting · your answer is saved'
-                    : _aiWaitSeconds >= 5
-                    ? 'Waiting for Gemini…'
-                    : 'Connecting securely…',
-              ),
-            ),
-            const SizedBox(height: 8),
-          ],
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: context.palette.ink,
-              backgroundColor: context.palette.recess,
-              side: BorderSide(color: context.palette.line),
-              minimumSize: const Size.fromHeight(46),
-            ),
-            onPressed: session.reviewing ? null : _reviewOffline,
-            icon: const Icon(Icons.fact_check_outlined, size: 18),
-            label: const Text('Review offline'),
-          ),
-        ],
-        if (saved && reviewed) ...[
-          const SizedBox(height: 24),
-          const Divider(),
-          const SizedBox(height: 18),
-          Text('CHECK YOUR REASONING', key: checkpointKey, style: noteLabel),
-          const SizedBox(height: 10),
-          Text(
-            session.selfCheck,
-            style: const TextStyle(height: 1.7, fontSize: 14),
-          ),
+        if (saved) ...[
+          _coachCard(),
           const SizedBox(height: 14),
-          FilledButton.icon(
-            onPressed: session.reviewing ? null : advance,
-            icon: const Icon(Icons.check, size: 18),
-            label: Text(
-              session.stage == CoachingStage.reflect ||
-                      (session.stepCount == 3 &&
-                          session.stage == CoachingStage.code)
-                  ? 'Finish my self-review'
-                  : 'I checked my work · continue',
+          FilledButton(
+            key: const Key('continue-step'),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(50),
             ),
+            onPressed: session.reviewing ? null : advance,
+            child: Text(stepNumber == steps.length ? 'Finish' : 'Continue'),
           ),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: session.reviewing
+                ? null
+                : session.stage == CoachingStage.code
+                ? _reviseCode
+                : _reviseThinking,
+            child: const Text('Improve my answer'),
+          ),
+          if (session.coach.enabled)
+            TextButton(
+              onPressed: session.reviewing ? null : _requestAiReview,
+              child: Text(
+                !session.reviewing
+                    ? 'Ask Gemini for a second opinion'
+                    : _aiWaitSeconds >= 5
+                    ? 'Still waiting. Your answer is saved.'
+                    : 'Connecting…',
+              ),
+            ),
         ],
         if (!complete) ...[
           const SizedBox(height: 12),
@@ -1155,7 +1079,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
               alignment: Alignment.centerLeft,
               child: _hintAction(complete: false),
             ),
-          if (saved) _stepTools(),
+          if (saved) ...[const SizedBox(height: 12), _stepTools()],
         ] else ...[
           if (session.hintsUsed > 0) ...[
             const SizedBox(height: 12),
@@ -1166,14 +1090,14 @@ class _PracticeScreenState extends State<PracticeScreen> {
           ],
           Text(
             session.assisted
-                ? 'Completed with assistance.'
-                : 'Completed without hints.',
+                ? 'You used some help. Try it without next time.'
+                : 'You did it without hints.',
             style: TextStyle(color: context.palette.muted, height: 1.6),
           ),
           const SizedBox(height: 18),
           FilledButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Back to learning'),
+            child: const Text('Done'),
           ),
         ],
         const SizedBox(height: 24),
@@ -1181,7 +1105,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
         ExpansionTile(
           tilePadding: EdgeInsets.zero,
           title: Text(
-            'Session conversation · ${session.messages.length}',
+            'Session notes',
             style: TextStyle(fontSize: 15, color: context.palette.ink),
           ),
           children: [

@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:looploom/data/pilot_lessons.dart';
-import 'package:looploom/features/coaching/reference_runner.dart';
-import 'package:looploom/features/coaching/session_controller.dart';
-import 'package:looploom/ui/settings_screen.dart';
-import 'package:looploom/ui/looploom_theme.dart';
+import 'package:reasonmint/data/pilot_lessons.dart';
+import 'package:reasonmint/features/coaching/reference_runner.dart';
+import 'package:reasonmint/features/coaching/session_controller.dart';
+import 'package:reasonmint/ui/settings_screen.dart';
+import 'package:reasonmint/ui/app_theme.dart';
 
 void main() {
   testWidgets('privacy control asks before clearing local study data', (
@@ -80,6 +80,8 @@ void main() {
         ),
       ),
     );
+    await tester.tap(find.text('Advanced'));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Code runner'),
       260,
@@ -175,11 +177,11 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('Appearance & coaching'),
+      find.text('Look & practice style'),
       260,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.tap(find.text('Appearance & coaching'));
+    await tester.tap(find.text('Look & practice style'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Large'),

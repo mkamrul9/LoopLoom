@@ -15,6 +15,11 @@ const SHELL = [
   '/icons/Icon-maskable-512.png',
   '/assets/AssetManifest.bin',
   '/assets/FontManifest.json',
+  '/assets/assets/coach/model.bin',
+  '/assets/assets/fonts/roboto-regular.ttf',
+  '/assets/assets/fonts/roboto-medium.ttf',
+  '/assets/assets/fonts/roboto-bold.ttf',
+  '/assets/assets/fonts/roboto-mono-regular.ttf',
   '/assets/fonts/MaterialIcons-Regular.otf',
   '/canvaskit/canvaskit.js',
   '/canvaskit/canvaskit.wasm',
@@ -46,9 +51,10 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
+    // Ignore ?v= cache busters, so the offline copy is found and stored once.
     const fallbackKey = request.mode === 'navigate'
       ? (url.pathname === '/privacy.html' ? '/privacy.html' : '/index.html')
-      : request;
+      : url.pathname;
     try {
       const response = await fetch(request);
       if (response.ok && response.type === 'basic') {

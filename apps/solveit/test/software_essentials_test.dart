@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:looploom/app.dart';
-import 'package:looploom/data/pilot_lessons.dart';
-import 'package:looploom/data/session_repository.dart';
-import 'package:looploom/features/coaching/session_controller.dart';
-import 'package:looploom/features/essentials/engineering_course.dart';
-import 'package:looploom/features/essentials/essentials_catalog.dart';
-import 'package:looploom/features/essentials/sql_course.dart';
+import 'package:reasonmint/app.dart';
+import 'package:reasonmint/data/pilot_lessons.dart';
+import 'package:reasonmint/data/session_repository.dart';
+import 'package:reasonmint/features/coaching/session_controller.dart';
+import 'package:reasonmint/features/essentials/engineering_course.dart';
+import 'package:reasonmint/features/essentials/essentials_catalog.dart';
+import 'package:reasonmint/features/essentials/sql_course.dart';
 
 void main() {
   test('three distinct courses have complete lesson and trace data', () {
@@ -137,10 +137,12 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final store = PracticeStore();
-    await tester.pumpWidget(LoopLoomApp(store: store));
-    await tester.tap(find.text('Essentials'));
+    await tester.pumpWidget(ReasonmintApp(store: store));
+    await tester.tap(find.text('Learn'));
     await tester.pumpAndSettle();
-    expect(find.text('Build real software.'), findsOneWidget);
+    await tester.tap(find.text('Courses'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('start-course-sql')), findsOneWidget);
     await tester.ensureVisible(find.byKey(const Key('start-course-sql')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('start-course-sql')));
@@ -197,8 +199,10 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final store = PracticeStore();
-    await tester.pumpWidget(LoopLoomApp(store: store));
-    await tester.tap(find.text('Essentials'));
+    await tester.pumpWidget(ReasonmintApp(store: store));
+    await tester.tap(find.text('Learn'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Courses'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const Key('view-course-backend')));
     await tester.pumpAndSettle();
@@ -253,7 +257,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final store = PracticeStore();
     await tester.pumpWidget(
-      LoopLoomApp(
+      ReasonmintApp(
         store: store,
         initialLocation:
             '/essentials/engineering/frontend/${frontendLessons.first.id}',
@@ -277,10 +281,12 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final store = PracticeStore();
-    await tester.pumpWidget(LoopLoomApp(store: store));
-    await tester.tap(find.text('Essentials'));
+    await tester.pumpWidget(ReasonmintApp(store: store));
+    await tester.tap(find.text('Learn'));
     await tester.pumpAndSettle();
-    expect(find.text('Build real software.'), findsOneWidget);
+    await tester.tap(find.text('Courses'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('start-course-sql')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     await store.close();

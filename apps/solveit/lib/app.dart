@@ -18,6 +18,9 @@ import 'domain/lesson.dart';
 import 'features/coaching/interview_diagnostic_screen.dart';
 import 'features/coaching/practice_screen.dart';
 import 'features/coaching/session_controller.dart';
+import 'features/account/account_controller.dart';
+import 'features/account/account_screen.dart';
+import 'features/coaching/firebase_runtime_config.dart';
 import 'features/essentials/software_essentials.dart';
 import 'features/essentials/shop_lab.dart';
 import 'features/essentials/essentials_catalog.dart';
@@ -26,7 +29,7 @@ import 'features/essentials/engineering_lesson_screen.dart';
 import 'features/essentials/sql_course.dart';
 import 'features/essentials/sql_lesson_screen.dart';
 import 'features/patterns/pattern_library.dart';
-import 'ui/looploom_theme.dart';
+import 'ui/app_theme.dart';
 import 'ui/save_status.dart';
 import 'ui/takeaway_dialog.dart';
 import 'ui/workbook_bootstrap.dart';
@@ -59,20 +62,29 @@ CustomTransitionPage<T> _studyPage<T>(
   },
 );
 
-class LoopLoomApp extends StatefulWidget {
-  const LoopLoomApp({super.key, this.store, this.initialLocation});
+class ReasonmintApp extends StatefulWidget {
+  const ReasonmintApp({
+    super.key,
+    this.store,
+    this.initialLocation,
+    this.createAccount,
+  });
   final PracticeStore? store;
   final String? initialLocation;
 
+  /// Replaces the Firebase account in tests.
+  final AccountController Function(PracticeStore store)? createAccount;
+
   @override
-  State<LoopLoomApp> createState() => _LoopLoomAppState();
+  State<ReasonmintApp> createState() => _ReasonmintAppState();
 }
 
-class _LoopLoomAppState extends State<LoopLoomApp> {
+class _ReasonmintAppState extends State<ReasonmintApp> {
   ThemeMode _themeMode = ThemeMode.system;
   PracticeStore? _observedStore;
   PracticeStore? _routerStore;
   GoRouter? _router;
+  AccountController? _account;
 
   ThemeMode _modeFor(AppearancePreference preference) => switch (preference) {
     AppearancePreference.system => ThemeMode.system,
@@ -85,6 +97,12 @@ class _LoopLoomAppState extends State<LoopLoomApp> {
     final previousStore = _observedStore;
     previousStore?.removeListener(_syncTheme);
     _observedStore = store;
+    _account?.dispose();
+    _account =
+        widget.createAccount?.call(store) ??
+        (FirebaseRuntimeConfig.isConfigured
+            ? AccountController(store: store)
+            : null);
     _themeMode = _modeFor(store.preferences.appearance);
     store.addListener(_syncTheme);
     if (previousStore != null) {
@@ -357,6 +375,13 @@ class _LoopLoomAppState extends State<LoopLoomApp> {
               ),
             ),
             GoRoute(
+              path: '/account',
+              name: 'account',
+              redirect: (_, _) => _account == null ? '/settings' : null,
+              pageBuilder: (_, state) =>
+                  _studyPage<void>(state, const AccountScreen()),
+            ),
+            GoRoute(
               path: '/onboarding',
               name: 'onboarding',
               pageBuilder: (_, state) =>
@@ -397,7 +422,7 @@ class _LoopLoomAppState extends State<LoopLoomApp> {
   }
 
   @override
-  void didUpdateWidget(covariant LoopLoomApp oldWidget) {
+  void didUpdateWidget(covariant ReasonmintApp oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.store, widget.store)) {
       final nextStore = widget.store;
@@ -405,6 +430,8 @@ class _LoopLoomAppState extends State<LoopLoomApp> {
         _observeStore(nextStore);
       } else {
         final previousStore = _observedStore;
+        _account?.dispose();
+        _account = null;
         _observedStore?.removeListener(_syncTheme);
         _observedStore = null;
         _router?.dispose();
@@ -418,6 +445,7 @@ class _LoopLoomAppState extends State<LoopLoomApp> {
 
   @override
   void dispose() {
+    _account?.dispose();
     _observedStore?.removeListener(_syncTheme);
     _router?.dispose();
     _observedStore?.dispose();
@@ -429,7 +457,7 @@ class _LoopLoomAppState extends State<LoopLoomApp> {
     final store = widget.store ?? _observedStore;
     if (store == null) {
       return MaterialApp(
-        title: 'LoopLoom — Think it through',
+        title: 'Reasonmint',
         debugShowCheckedModeBanner: false,
         theme: studyTheme(Brightness.light),
         darkTheme: studyTheme(Brightness.dark),
@@ -441,12 +469,14 @@ class _LoopLoomAppState extends State<LoopLoomApp> {
       );
     }
     return MaterialApp.router(
-      title: 'LoopLoom — Think it through',
+      title: 'Reasonmint',
       debugShowCheckedModeBanner: false,
       theme: studyTheme(Brightness.light),
       darkTheme: studyTheme(Brightness.dark),
       themeMode: _themeMode,
       routerConfig: _routerFor(store),
+      builder: (context, child) =>
+          AccountScope(account: _account, child: child!),
     );
   }
 }
@@ -464,7 +494,7 @@ class _RouteNotFound extends StatelessWidget {
           children: [
             const Icon(Icons.search_off_outlined, size: 44),
             const SizedBox(height: 16),
-            const Text('We could not find that LoopLoom page.'),
+            const Text('We could not find that Reasonmint page.'),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => context.go('/learn'),
@@ -518,7 +548,8 @@ class _LearningHomeState extends State<LearningHome> {
   PracticeStore get store => widget.store;
   late final TextEditingController _historySearchController;
   int selected = 0;
-  int track = 3;
+  // Read live: setup, settings and sync can all change it.
+  int get track => store.preferences.selectedTrack;
   String blindQuery = '';
   String blindDifficulty = 'All';
   String curriculumProgressFilter = 'All progress';
@@ -526,6 +557,7 @@ class _LearningHomeState extends State<LearningHome> {
   String historyFilter = 'All attempts';
   bool savedOnly = false;
   bool codeReadyOnly = false;
+  bool _filtersOpen = false;
   String masteryMilestone = 'All';
 
   @override
@@ -533,7 +565,6 @@ class _LearningHomeState extends State<LearningHome> {
     super.initState();
     _historySearchController = TextEditingController();
     selected = widget.initialSelected;
-    track = store.preferences.selectedTrack;
   }
 
   @override
@@ -544,7 +575,9 @@ class _LearningHomeState extends State<LearningHome> {
     }
   }
 
-  List<Lesson> get trackLessons => switch (track) {
+  List<Lesson> get trackLessons => _lessonsFor(track);
+
+  List<Lesson> _lessonsFor(int index) => switch (index) {
     0 => pilotLessons,
     1 => interviewLessons,
     2 => starter30Lessons,
@@ -553,17 +586,6 @@ class _LearningHomeState extends State<LearningHome> {
     5 => oneWeekInterviewSprint.lessons,
     6 => lastDayInterviewSprint.lessons,
     _ => faangStyleRoadmap.lessons,
-  };
-
-  String get trackTitle => switch (track) {
-    0 => 'Interview warm-ups',
-    1 => 'Intermediate foundations',
-    2 => 'Starter 30',
-    3 => 'Blind 75 · guided path',
-    4 => 'Interview Mastery · 300',
-    5 => oneWeekInterviewSprint.title,
-    6 => lastDayInterviewSprint.title,
-    _ => faangStyleRoadmap.title,
   };
 
   bool _hasCodeAndCases(Lesson lesson) =>
@@ -585,7 +607,6 @@ class _LearningHomeState extends State<LearningHome> {
 
   void _selectTrack(int value) {
     if (track == value) return;
-    setState(() => track = value);
     unawaited(_persistSelectedTrack(value));
   }
 
@@ -668,66 +689,76 @@ class _LearningHomeState extends State<LearningHome> {
     return attempts.isEmpty ? 'Start' : 'Resume';
   }
 
-  Widget trackPicker() => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Wrap(
-        spacing: 10,
-        runSpacing: 8,
-        children: [
-          ChoiceChip(
-            label: const Text('Warm-ups · 3'),
-            selected: track == 0,
-            onSelected: (_) => _selectTrack(0),
-          ),
-          ChoiceChip(
-            label: Text('Intermediate · ${interviewLessons.length}'),
-            selected: track == 1,
-            onSelected: (_) => _selectTrack(1),
-          ),
-          ChoiceChip(
-            label: Text('Starter 30 · ${starter30Lessons.length}'),
-            selected: track == 2,
-            onSelected: (_) => _selectTrack(2),
-          ),
-          ChoiceChip(
-            label: Text('Blind 75 · ${blind75Entries.length}'),
-            selected: track == 3,
-            onSelected: (_) => _selectTrack(3),
-          ),
-          ChoiceChip(
-            label: Text('Mastery · ${mastery300Entries.length}'),
-            selected: track == 4,
-            onSelected: (_) => _selectTrack(4),
-          ),
-        ],
+  static final _paths = <(int, String, String)>[
+    (0, 'Warm-ups', 'New to this? Start with three short problems.'),
+    (2, 'Starter 30', 'Easy start, then the most common patterns.'),
+    (3, 'Blind 75', 'The classic interview list, grouped by pattern.'),
+    (5, 'One-week plan', 'Interview soon? The essentials in seven days.'),
+    (6, 'Last-day review', 'Seven problems for the day before.'),
+    (7, 'Big-tech prep', 'Eight topic blocks for larger-company interviews.'),
+    (1, 'Intermediate', 'Original problems for each core pattern.'),
+    (4, 'All 300', 'Everything, from core patterns to advanced.'),
+  ];
+
+  String get _pathName => _paths.firstWhere((path) => path.$1 == track).$2;
+
+  Future<void> _choosePath() async {
+    final choice = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      constraints: BoxConstraints(
+        maxWidth: 640,
+        maxHeight: MediaQuery.sizeOf(context).height * .85,
       ),
-      const SizedBox(height: 14),
-      const Text('INTERVIEW PREP', style: noteLabel),
-      const SizedBox(height: 6),
-      Wrap(
-        spacing: 10,
-        runSpacing: 8,
-        children: [
-          ChoiceChip(
-            label: const Text('One week · 25'),
-            selected: track == 5,
-            onSelected: (_) => _selectTrack(5),
-          ),
-          ChoiceChip(
-            label: const Text('Last day · 7'),
-            selected: track == 6,
-            onSelected: (_) => _selectTrack(6),
-          ),
-          ChoiceChip(
-            label: Text('FAANG-style · ${faangStyleRoadmap.lessons.length}'),
-            selected: track == 7,
-            onSelected: (_) => _selectTrack(7),
-          ),
-        ],
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(12, 0, 12, 4),
+              child: Text(
+                'Choose a path',
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              child: Text(
+                'Switch any time. Your progress carries over.',
+                style: TextStyle(color: sheetContext.palette.muted),
+              ),
+            ),
+            for (final (index, name, description) in _paths)
+              ListTile(
+                key: Key('path-$index'),
+                selected: index == track,
+                selectedTileColor: sheetContext.palette.accentWash,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 2,
+                ),
+                title: Text(
+                  name,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(description),
+                trailing: index == track
+                    ? const Icon(Icons.check)
+                    : Text('${_lessonsFor(index).length}'),
+                onTap: () => Navigator.pop(sheetContext, index),
+              ),
+          ],
+        ),
       ),
-    ],
-  );
+    );
+    if (choice != null && mounted) _selectTrack(choice);
+  }
+
   @override
   void dispose() {
     _historySearchController.dispose();
@@ -842,6 +873,17 @@ class _LearningHomeState extends State<LearningHome> {
     );
   }
 
+  static const _destinations = <(IconData, IconData, String)>[
+    (Icons.today_outlined, Icons.today, 'Today'),
+    (Icons.menu_book_outlined, Icons.menu_book, 'Learn'),
+    (Icons.edit_outlined, Icons.edit, 'Practice'),
+    (Icons.insights_outlined, Icons.insights, 'Progress'),
+  ];
+
+  // Patterns (1) and Courses (2) keep their own URLs but share one destination.
+  int get _navIndex => const [0, 1, 1, 2, 3][selected];
+  void _selectDestination(int index) => _selectTab(const [0, 1, 3, 4][index]);
+
   void _selectTab(int value) {
     final onTabSelected = widget.onTabSelected;
     if (onTabSelected == null) {
@@ -945,18 +987,7 @@ class _LearningHomeState extends State<LearningHome> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          LoopLoomWordmark(),
-                          Text(
-                            'THINK · TRACE · CODE',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: .8,
-                              color: context.palette.muted,
-                            ),
-                          ),
-                        ],
+                        children: [ReasonmintWordmark()],
                       ),
                     ),
                   ],
@@ -993,71 +1024,51 @@ class _LearningHomeState extends State<LearningHome> {
                 children: [
                   if (wide)
                     NavigationRail(
-                      selectedIndex: selected,
-                      onDestinationSelected: _selectTab,
+                      selectedIndex: _navIndex,
+                      onDestinationSelected: _selectDestination,
                       labelType: NavigationRailLabelType.all,
-                      destinations: const [
-                        NavigationRailDestination(
-                          icon: Icon(Icons.auto_stories_outlined),
-                          label: Text('Today'),
-                        ),
-                        NavigationRailDestination(
-                          icon: Icon(Icons.account_tree_outlined),
-                          label: Text('Patterns'),
-                        ),
-                        NavigationRailDestination(
-                          icon: Icon(Icons.storage_outlined),
-                          label: Text('Essentials'),
-                        ),
-                        NavigationRailDestination(
-                          icon: Icon(Icons.route_outlined),
-                          label: Text('Problems'),
-                        ),
-                        NavigationRailDestination(
-                          icon: Icon(Icons.history),
-                          label: Text('History'),
-                        ),
+                      destinations: [
+                        for (final (icon, active, label) in _destinations)
+                          NavigationRailDestination(
+                            icon: Icon(icon),
+                            selectedIcon: Icon(active),
+                            label: Text(label),
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                          ),
                       ],
                     ),
                   if (wide) const VerticalDivider(width: 1),
                   Expanded(
-                    child: SingleChildScrollView(
-                      padding: EdgeInsets.fromLTRB(
-                        wide ? 48 : 24,
-                        wide ? 42 : 30,
-                        wide ? 48 : 24,
-                        32,
-                      ),
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 960),
-                          child: AnimatedSwitcher(
-                            duration: MediaQuery.disableAnimationsOf(context)
-                                ? Duration.zero
-                                : const Duration(milliseconds: 180),
-                            transitionBuilder: (child, animation) =>
-                                FadeTransition(
-                                  opacity: animation,
-                                  child: child,
-                                ),
-                            child: KeyedSubtree(
-                              key: ValueKey(selected),
-                              child: selected == 0
-                                  ? _learn(wide)
-                                  : selected == 1
-                                  ? PatternLibrary(
-                                      onPractice: _openPatternPractice,
-                                    )
-                                  : selected == 2
-                                  ? SoftwareEssentials(
-                                      store: store,
-                                      onOpenCourse: openEssentialsCourse,
-                                      onOpenLesson: openEssentialsLesson,
-                                      onOpenLab: openShopLab,
-                                    )
-                                  : selected == 3
-                                  ? _roadmaps()
-                                  : _history(),
+                    // Fill the height so short pages start at the top.
+                    child: SizedBox.expand(
+                      child: SingleChildScrollView(
+                        padding: EdgeInsets.fromLTRB(
+                          wide ? 48 : 24,
+                          wide ? 42 : 30,
+                          wide ? 48 : 24,
+                          32,
+                        ),
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 760),
+                            child: AnimatedSwitcher(
+                              duration: MediaQuery.disableAnimationsOf(context)
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 180),
+                              transitionBuilder: (child, animation) =>
+                                  FadeTransition(
+                                    opacity: animation,
+                                    child: child,
+                                  ),
+                              child: KeyedSubtree(
+                                key: ValueKey(selected),
+                                child: switch (selected) {
+                                  0 => _today(wide),
+                                  1 || 2 => _learnTab(),
+                                  3 => _practice(),
+                                  _ => _progress(),
+                                },
+                              ),
                             ),
                           ),
                         ),
@@ -1075,29 +1086,15 @@ class _LearningHomeState extends State<LearningHome> {
                         ),
                       ),
                       child: NavigationBar(
-                        selectedIndex: selected,
-                        onDestinationSelected: _selectTab,
-                        destinations: const [
-                          NavigationDestination(
-                            icon: Icon(Icons.auto_stories_outlined),
-                            label: 'Today',
-                          ),
-                          NavigationDestination(
-                            icon: Icon(Icons.account_tree_outlined),
-                            label: 'Patterns',
-                          ),
-                          NavigationDestination(
-                            icon: Icon(Icons.storage_outlined),
-                            label: 'Essentials',
-                          ),
-                          NavigationDestination(
-                            icon: Icon(Icons.route_outlined),
-                            label: 'Problems',
-                          ),
-                          NavigationDestination(
-                            icon: Icon(Icons.history),
-                            label: 'History',
-                          ),
+                        selectedIndex: _navIndex,
+                        onDestinationSelected: _selectDestination,
+                        destinations: [
+                          for (final (icon, active, label) in _destinations)
+                            NavigationDestination(
+                              icon: Icon(icon),
+                              selectedIcon: Icon(active),
+                              label: label,
+                            ),
                         ],
                       ),
                     ),
@@ -1108,268 +1105,305 @@ class _LearningHomeState extends State<LearningHome> {
     );
   }
 
-  Widget _learn(bool wide) {
-    final selfReviewedIds = {
+  Widget _pageTitle(String title, [String? subtitle]) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Semantics(
+        header: true,
+        child: Text(
+          title,
+          style: const TextStyle(
+            fontSize: 30,
+            height: 1.2,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -.7,
+          ),
+        ),
+      ),
+      if (subtitle != null) ...[
+        const SizedBox(height: 6),
+        Text(
+          subtitle,
+          style: TextStyle(fontSize: 16, color: context.palette.muted),
+        ),
+      ],
+    ],
+  );
+
+  Widget _learnTab() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _pageTitle('Learn', 'Short lessons you can use in the next problem.'),
+      const SizedBox(height: 18),
+      SegmentedButton<int>(
+        showSelectedIcon: false,
+        segments: const [
+          ButtonSegment(value: 1, label: Text('Patterns')),
+          ButtonSegment(value: 2, label: Text('Courses')),
+        ],
+        selected: {selected},
+        onSelectionChanged: (value) => _selectTab(value.first),
+      ),
+      const SizedBox(height: 22),
+      if (selected == 1)
+        PatternLibrary(onPractice: _openPatternPractice)
+      else
+        SoftwareEssentials(
+          store: store,
+          onOpenCourse: openEssentialsCourse,
+          onOpenLesson: openEssentialsLesson,
+          onOpenLab: openShopLab,
+        ),
+    ],
+  );
+
+  Widget _today(bool wide) {
+    final reviewedIds = {
       for (final session in store.sessions)
         if (session.stage == CoachingStage.complete) session.lesson.id,
     };
-    final activeSession = store.latestIncomplete;
-    final dueReview = activeSession == null
-        ? store.dueReviewsAt(DateTime.now()).firstOrNull
-        : null;
-    final allTrackLessonsReviewed = trackLessons.every(
-      (lesson) => selfReviewedIds.contains(lesson.id),
+    final active = store.latestIncomplete;
+    final dueReviews = store.dueReviewsAt(DateTime.now());
+    final due = active == null ? dueReviews.firstOrNull : null;
+    final pathDone = trackLessons.every(
+      (lesson) => reviewedIds.contains(lesson.id),
     );
-    final nextLesson =
-        activeSession?.lesson ??
-        dueReview?.lesson ??
+    final lesson =
+        active?.lesson ??
+        due?.lesson ??
         trackLessons
-            .where((lesson) => !selfReviewedIds.contains(lesson.id))
+            .where((lesson) => !reviewedIds.contains(lesson.id))
             .firstOrNull ??
         trackLessons.first;
-    final nextNumber = trackLessons.indexWhere(
-      (lesson) => lesson.id == nextLesson.id,
-    );
-
-    return _learnBody(
-      wide,
-      activeSession: activeSession,
-      dueReview: dueReview,
-      allTrackLessonsReviewed: allTrackLessonsReviewed,
-      nextLesson: nextLesson,
-      nextNumber: nextNumber,
+    final (label, detail, action) = active != null
+        ? (
+            'Pick up where you left off',
+            'You are on the ${active.stage.label.toLowerCase()} step.',
+            'Continue',
+          )
+        : due != null
+        ? (
+            'Time to revisit',
+            'Try it from memory first. This keeps the idea fresh.',
+            'Review now',
+          )
+        : pathDone
+        ? (
+            'You finished $_pathName',
+            'Try one again from memory, or choose another path.',
+            'Practice again',
+          )
+        : (
+            'Your next problem',
+            'Understand it, plan it, then code it. One step at a time.',
+            'Start',
+          );
+    final name = store.preferences.displayName.trim();
+    final suggestion = recommendPath(store.preferences);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _pageTitle(name.isEmpty ? 'Today' : 'Hi, $name'),
+        if (store.saveFailed || store.preferencesSaveFailed) ...[
+          const SizedBox(height: 10),
+          SaveStatus(store: store),
+        ],
+        const SizedBox(height: 18),
+        Container(
+          width: double.infinity,
+          padding: EdgeInsets.all(wide ? 28 : 22),
+          decoration: BoxDecoration(
+            color: context.palette.sheet,
+            border: Border.all(color: context.palette.line),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: noteLabel.copyWith(color: context.palette.accent),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                lesson.title,
+                style: const TextStyle(
+                  fontSize: 26,
+                  height: 1.2,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -.5,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                lesson.pattern,
+                style: TextStyle(fontSize: 15, color: context.palette.muted),
+              ),
+              const SizedBox(height: 14),
+              Text(detail, style: const TextStyle(fontSize: 16, height: 1.5)),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: wide ? null : double.infinity,
+                child: FilledButton(
+                  key: const Key('start-next'),
+                  onPressed: () => openLesson(lesson),
+                  child: Text(action),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (active != null && dueReviews.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: ListTile(
+              leading: Icon(Icons.replay, color: context.palette.accent),
+              title: Text(
+                dueReviews.length == 1
+                    ? '1 problem to revisit'
+                    : '${dueReviews.length} problems to revisit',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _selectTab(4),
+            ),
+          ),
+        ],
+        if (!store.preferences.onboardingSeen) ...[
+          const SizedBox(height: 12),
+          _startingPointCard(),
+        ] else if (store.preferences.diagnosticCompletedAt != null &&
+            suggestion != null &&
+            suggestion.trackIndex != track) ...[
+          const SizedBox(height: 12),
+          _recommendationCard(suggestion),
+        ],
+        const SizedBox(height: 12),
+        _weekCard(),
+      ],
     );
   }
 
-  Widget _learnBody(
-    bool wide, {
-    required SessionController? activeSession,
-    required ReviewAssignment? dueReview,
-    required bool allTrackLessonsReviewed,
-    required Lesson nextLesson,
-    required int nextNumber,
-  }) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      const Text('THE INTERVIEW WORKBOOK', style: noteLabel),
-      const SizedBox(height: 18),
-      Text(
-        store.preferences.displayName.trim().isEmpty
-            ? 'Think it through.'
-            : 'Welcome back, ${store.preferences.displayName.trim()}.',
-        style: TextStyle(
-          fontSize: wide ? 42 : 34,
-          height: 1.15,
-          fontWeight: FontWeight.w500,
-          letterSpacing: -1.7,
-        ),
-      ),
-      const SizedBox(height: 12),
-      Text(
-        'One problem. A clearer way forward.',
-        style: TextStyle(
-          color: context.palette.muted,
-          fontSize: 16,
-          height: 1.5,
-        ),
-      ),
-      if (!wide) ...[const SizedBox(height: 10), SaveStatus(store: store)],
-      const SizedBox(height: 22),
-      Container(
-        width: double.infinity,
-        padding: EdgeInsets.all(wide ? 30 : 22),
-        decoration: BoxDecoration(
-          color: context.palette.sheet,
-          border: Border.all(color: context.palette.line),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    activeSession != null
-                        ? 'RESUME YOUR SESSION'
-                        : dueReview != null
-                        ? "TODAY'S REVIEW"
-                        : allTrackLessonsReviewed
-                        ? 'REVISIT A LESSON'
-                        : 'NEXT IN YOUR TRACK',
-                    style: noteLabel,
-                  ),
-                ),
-                Text(
-                  activeSession != null
-                      ? 'RESUME'
-                      : dueReview != null
-                      ? 'DUE'
-                      : allTrackLessonsReviewed
-                      ? 'REVIEW'
-                      : (nextNumber + 1).toString().padLeft(2, '0'),
-                  style: TextStyle(
-                    fontFamily: 'monospace',
-                    color: context.palette.muted,
-                    fontSize: 15,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 28),
-            Text(
-              nextLesson.title,
-              style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.w500,
-                letterSpacing: -.8,
-              ),
-            ),
-            if (!wide) ...[
-              const SizedBox(height: 18),
-              _nextLessonAction(
-                nextLesson,
-                activeSession,
-                dueReview,
-                allTrackLessonsReviewed,
-              ),
-            ],
-            const SizedBox(height: 10),
-            Text(
-              activeSession != null
-                  ? 'Continue from your ${activeSession.stage.label.toLowerCase()} checkpoint.'
-                  : dueReview != null
-                  ? 'A ${dueReview.intervalDays}-day recall check is due. Try the problem from memory before reviewing your notes.'
-                  : allTrackLessonsReviewed
-                  ? 'You have self-reviewed every lesson in $trackTitle. Start another attempt to practice recall, or choose another path.'
-                  : 'Next unreviewed lesson in $trackTitle. Choose a focused 3-step or guided 5-step practice path.',
-              style: TextStyle(
-                fontSize: 15,
-                height: 1.55,
-                color: context.palette.muted,
-              ),
-            ),
-            const SizedBox(height: 22),
-            Wrap(
-              spacing: 14,
-              runSpacing: 8,
-              children: [
-                Text(nextLesson.pattern.toUpperCase(), style: noteLabel),
-                Text(
-                  pilotLessons.any((l) => l.id == nextLesson.id)
-                      ? 'INTERVIEW WARM-UP'
-                      : nextLesson.id.startsWith('blind75-')
-                      ? 'BLIND 75'
-                      : nextLesson.id.startsWith('mastery300-')
-                      ? 'MASTERY 300'
-                      : 'INTERMEDIATE',
-                  style: noteLabel,
-                ),
-              ],
-            ),
-            if (wide) ...[
-              const SizedBox(height: 26),
-              _nextLessonAction(
-                nextLesson,
-                activeSession,
-                dueReview,
-                allTrackLessonsReviewed,
-              ),
-            ],
-          ],
-        ),
-      ),
-      if (!store.preferences.onboardingSeen) ...[
-        const SizedBox(height: 16),
-        _startingPointCard(),
-      ],
-      if (recommendPath(store.preferences) case final suggestion?) ...[
-        const SizedBox(height: 16),
-        _recommendationCard(suggestion),
-      ],
-      const SizedBox(height: 20),
-      Card(
-        child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 18,
-            vertical: 8,
-          ),
-          leading: Icon(
-            Icons.event_note_outlined,
-            color: context.palette.accent,
-          ),
-          title: const Text(
-            'Study plan',
-            style: TextStyle(fontWeight: FontWeight.w600),
-          ),
-          subtitle: const Text('Goals, daily practice, and due reviews'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: _openStudyPlan,
-        ),
-      ),
-      const SizedBox(height: 14),
-      Card(
+  Set<int> _practiceDaysThisWeek() {
+    final now = DateTime.now();
+    final weekStart = DateTime.utc(
+      now.year,
+      now.month,
+      now.day - now.weekday + 1,
+    );
+    final weekEnd = weekStart.add(const Duration(days: 7));
+    final days = <int>{};
+    for (final session in store.sessions) {
+      for (final date in [session.startedAt, ?session.completedAt]) {
+        final local = date.toLocal();
+        final day = DateTime.utc(local.year, local.month, local.day);
+        if (!day.isBefore(weekStart) && day.isBefore(weekEnd)) {
+          days.add(day.weekday);
+        }
+      }
+    }
+    return days;
+  }
+
+  Widget _weekCard() {
+    final days = _practiceDaysThisWeek();
+    final goal = store.preferences.weeklyGoalDays;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: const Key('open-study-plan'),
+        onTap: _openStudyPlan,
         child: Padding(
           padding: const EdgeInsets.all(18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('EXPLORE', style: noteLabel),
-              const SizedBox(height: 8),
-              Text(
-                trackTitle,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '${reviewedInTrack()} of ${trackLessons.length} self-reviewed',
-                style: TextStyle(color: context.palette.muted),
-              ),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              Row(
                 children: [
-                  FilledButton.tonalIcon(
-                    onPressed: () => _selectTab(3),
-                    icon: const Icon(Icons.route_outlined, size: 18),
-                    label: const Text('Browse problems'),
+                  const Expanded(child: Text('This week', style: noteLabel)),
+                  Text(
+                    '${days.length} of $goal days',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: context.palette.muted,
+                    ),
                   ),
-                  TextButton.icon(
-                    onPressed: _searchProblems,
-                    icon: const Icon(Icons.search, size: 18),
-                    label: const Text('Search'),
-                  ),
+                  Icon(Icons.chevron_right, color: context.palette.muted),
                 ],
               ),
+              const SizedBox(height: 14),
+              _weekDots(days),
             ],
           ),
         ),
       ),
-    ],
-  );
+    );
+  }
 
-  Widget _nextLessonAction(
-    Lesson lesson,
-    SessionController? activeSession,
-    ReviewAssignment? dueReview,
-    bool allTrackLessonsReviewed,
-  ) => FilledButton.icon(
-    onPressed: () => openLesson(lesson),
-    icon: const Icon(Icons.arrow_forward, size: 17),
-    label: Text(
-      activeSession != null
-          ? 'Resume practice'
-          : dueReview != null
-          ? 'Review now'
-          : allTrackLessonsReviewed
-          ? 'Practice again'
-          : 'Start guided practice',
-    ),
-  );
+  Widget _weekDots(Set<int> practiceDays) {
+    const short = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const full = [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ];
+    final today = DateTime.now().weekday;
+    return Row(
+      children: List.generate(7, (index) {
+        final practiced = practiceDays.contains(index + 1);
+        final isToday = today == index + 1;
+        return Expanded(
+          child: Semantics(
+            label:
+                '${full[index]}, ${practiced ? 'practiced' : 'no practice yet'}${isToday ? ', today' : ''}',
+            child: ExcludeSemantics(
+              child: Column(
+                children: [
+                  Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: practiced
+                          ? context.palette.accent
+                          : context.palette.recess,
+                      border: isToday && !practiced
+                          ? Border.all(color: context.palette.accent, width: 2)
+                          : null,
+                    ),
+                    child: practiced
+                        ? Icon(
+                            Icons.check,
+                            size: 16,
+                            color: context.palette.onAccent,
+                          )
+                        : null,
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    short[index],
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: isToday
+                          ? context.palette.ink
+                          : context.palette.muted,
+                      fontWeight: isToday ? FontWeight.w700 : FontWeight.w400,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }),
+    );
+  }
 
   Widget _studyPlanCard() => Container(
     width: double.infinity,
@@ -1381,7 +1415,7 @@ class _LearningHomeState extends State<LearningHome> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('YOUR STUDY PLAN', style: noteLabel),
+        const Text('Your study plan', style: noteLabel),
         const SizedBox(height: 8),
         Text(
           '${store.preferences.dailyGoalMinutes} minutes a day · ${store.preferences.weeklyGoalDays} days a week',
@@ -1418,12 +1452,12 @@ class _LearningHomeState extends State<LearningHome> {
       decoration: BoxDecoration(
         color: context.palette.sheet,
         border: Border.all(color: context.palette.line),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('TODAY’S PRACTICE', style: noteLabel),
+          const Text('Today’s practice', style: noteLabel),
           const SizedBox(height: 8),
           Text(
             steps.isEmpty
@@ -1458,38 +1492,31 @@ class _LearningHomeState extends State<LearningHome> {
     );
   }
 
-  Widget _startingPointCard() {
-    if (store.preferences.onboardingSeen) return const SizedBox.shrink();
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: context.palette.accentWash,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('OPTIONAL SETUP', style: noteLabel),
-          const SizedBox(height: 8),
-          const Text(
-            'Make this workbook yours.',
-            style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'Tell us your experience and study goal to get a suggested path. You can explore every roadmap at any time.',
-            style: TextStyle(fontSize: 15, height: 1.5),
-          ),
-          const SizedBox(height: 12),
-          FilledButton.tonal(
-            onPressed: openOnboarding,
-            child: const Text('Set up my starting point'),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _startingPointCard() => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(
+      color: context.palette.accentWash,
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'New here?',
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 4),
+        const Text('Answer two quick questions and we’ll pick your path.'),
+        const SizedBox(height: 6),
+        TextButton(
+          style: TextButton.styleFrom(padding: EdgeInsets.zero),
+          onPressed: openOnboarding,
+          child: const Text('Find my path'),
+        ),
+      ],
+    ),
+  );
 
   Widget _recommendationCard(PathRecommendation suggestion) => Container(
     width: double.infinity,
@@ -1502,7 +1529,7 @@ class _LearningHomeState extends State<LearningHome> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('SUGGESTED NEXT PATH', style: noteLabel),
+        const Text('Suggested for you', style: noteLabel),
         const SizedBox(height: 8),
         Text(
           suggestion.title,
@@ -1519,12 +1546,9 @@ class _LearningHomeState extends State<LearningHome> {
         ),
         const SizedBox(height: 12),
         OutlinedButton.icon(
-          onPressed: () {
-            _selectTrack(suggestion.trackIndex);
-            _selectTab(3);
-          },
-          icon: const Icon(Icons.route_outlined),
-          label: const Text('Explore path'),
+          onPressed: () => _selectTrack(suggestion.trackIndex),
+          icon: const Icon(Icons.swap_horiz),
+          label: const Text('Switch to this path'),
         ),
       ],
     ),
@@ -1546,7 +1570,7 @@ class _LearningHomeState extends State<LearningHome> {
           final copy = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('A QUICK STARTING POINT', style: noteLabel),
+              const Text('A quick starting point', style: noteLabel),
               const SizedBox(height: 8),
               Text(
                 completedAt == null
@@ -1599,243 +1623,85 @@ class _LearningHomeState extends State<LearningHome> {
   }
 
   Widget _weeklyPracticeCard() {
-    final now = DateTime.now();
-    final weekStart = DateTime.utc(
-      now.year,
-      now.month,
-      now.day - now.weekday + 1,
-    );
-    final weekEnd = weekStart.add(const Duration(days: 7));
-    final practiceDays = <int>{};
-    for (final session in store.sessions) {
-      final dates = [session.startedAt, ?session.completedAt];
-      for (final date in dates) {
-        final local = date.toLocal();
-        final day = DateTime.utc(local.year, local.month, local.day);
-        if (!day.isBefore(weekStart) && day.isBefore(weekEnd)) {
-          practiceDays.add(day.weekday);
-        }
-      }
-    }
-    const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    const fullDayLabels = [
-      'Monday',
-      'Tuesday',
-      'Wednesday',
-      'Thursday',
-      'Friday',
-      'Saturday',
-      'Sunday',
-    ];
-    final goal = store.preferences.weeklyGoalDays;
-    final goalMet = practiceDays.length >= goal;
-    final progress = (practiceDays.length / goal).clamp(0.0, 1.0).toDouble();
-
+    final days = _practiceDaysThisWeek();
+    final left = store.preferences.weeklyGoalDays - days.length;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: context.palette.sheet,
         border: Border.all(color: context.palette.line),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Expanded(child: Text('WEEKLY PRACTICE', style: noteLabel)),
-              Text(
-                '${practiceDays.length} of $goal days',
-                style: TextStyle(
-                  color: context.palette.muted,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
+          const Text('This week', style: noteLabel),
+          const SizedBox(height: 8),
           Text(
-            goalMet
-                ? 'You reached your weekly target.'
-                : '${goal - practiceDays.length} more practice '
-                      '${goal - practiceDays.length == 1 ? 'day' : 'days'} to meet your weekly target.',
+            left <= 0
+                ? 'You reached your weekly goal.'
+                : '$left more ${left == 1 ? 'day' : 'days'} to reach your goal.',
             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
           ),
-          const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(99),
-            child: LinearProgressIndicator(value: progress, minHeight: 5),
-          ),
           const SizedBox(height: 14),
-          Row(
-            children: List.generate(7, (index) {
-              final weekday = index + 1;
-              final practiced = practiceDays.contains(weekday);
-              final isToday = now.weekday == weekday;
-              return Expanded(
-                child: Semantics(
-                  label:
-                      '${fullDayLabels[index]}, ${practiced ? 'practice recorded' : 'no saved attempt'}${isToday ? ', today' : ''}',
-                  child: ExcludeSemantics(
-                    child: Column(
-                      children: [
-                        Container(
-                          width: 30,
-                          height: 30,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: practiced
-                                ? context.palette.accent
-                                : context.palette.recess,
-                            border: isToday && !practiced
-                                ? Border.all(
-                                    color: context.palette.accent,
-                                    width: 2,
-                                  )
-                                : null,
-                          ),
-                          child: practiced
-                              ? Icon(
-                                  Icons.check,
-                                  size: 17,
-                                  color: context.palette.onAccent,
-                                )
-                              : null,
-                        ),
-                        const SizedBox(height: 5),
-                        Text(
-                          dayLabels[index],
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: isToday
-                                ? context.palette.ink
-                                : context.palette.muted,
-                            fontWeight: isToday
-                                ? FontWeight.w700
-                                : FontWeight.w400,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            }),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Monday–Sunday. A day counts when a practice attempt starts or is completed; study time is not tracked.',
-            style: TextStyle(
-              fontSize: 12,
-              height: 1.5,
-              color: context.palette.muted,
-            ),
-          ),
+          _weekDots(days),
         ],
       ),
     );
   }
 
-  Widget _lessonTile(Lesson lesson, int number, {String? title, String? tag}) =>
-      Column(
-        children: [
-          const Divider(),
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: () => openLesson(lesson),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 20),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 42,
-                      child: Text(
-                        number.toString().padLeft(2, '0'),
-                        style: TextStyle(
-                          fontFamily: 'monospace',
-                          color: context.palette.muted,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(lesson.pattern.toUpperCase(), style: noteLabel),
-                          const SizedBox(height: 7),
-                          Text(
-                            title ?? lesson.title,
-                            style: const TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          const SizedBox(height: 5),
-                          Text(
-                            lesson.summary,
-                            style: TextStyle(
-                              fontSize: 14,
-                              height: 1.55,
-                              color: context.palette.muted,
-                            ),
-                          ),
-                          if (tag != null || _hasCodeAndCases(lesson)) ...[
-                            const SizedBox(height: 8),
-                            Wrap(
-                              spacing: 12,
-                              runSpacing: 5,
-                              children: [
-                                if (tag != null)
-                                  Text(tag.toUpperCase(), style: noteLabel),
-                                if (_hasCodeAndCases(lesson))
-                                  Text(
-                                    'CODE + CASES',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                      color: context.palette.accent,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Column(
-                      children: [
-                        IconButton(
-                          tooltip: store.isSaved(lesson)
-                              ? 'Remove saved problem'
-                              : 'Save problem',
-                          icon: Icon(
-                            store.isSaved(lesson)
-                                ? Icons.bookmark
-                                : Icons.bookmark_border,
-                          ),
-                          onPressed: () => toggleSaved(lesson),
-                        ),
-                        Text(
-                          progressFor(lesson),
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: context.palette.muted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+  Widget _lessonTile(Lesson lesson, int number, {String? title, String? tag}) {
+    final status = progressFor(lesson);
+    final done = status == 'Self-reviewed';
+    return ListTile(
+      contentPadding: const EdgeInsets.only(left: 8),
+      onTap: () => openLesson(lesson),
+      leading: SizedBox(
+        width: 28,
+        child: Center(
+          child: done
+              ? Icon(
+                  Icons.check_circle,
+                  size: 22,
+                  color: context.palette.accent,
+                  semanticLabel: 'Reviewed',
+                )
+              : Text(
+                  '$number',
+                  style: TextStyle(fontSize: 14, color: context.palette.muted),
                 ),
+        ),
+      ),
+      title: Text(
+        title ?? lesson.title,
+        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+      ),
+      subtitle: Text.rich(
+        TextSpan(
+          children: [
+            if (status == 'Resume')
+              TextSpan(
+                text: 'In progress · ',
+                style: TextStyle(color: context.palette.accent),
               ),
-            ),
-          ),
-        ],
-      );
+            TextSpan(text: tag ?? lesson.pattern),
+            if (_hasCodeAndCases(lesson)) const TextSpan(text: ' · Test cases'),
+          ],
+        ),
+        style: TextStyle(fontSize: 14, color: context.palette.muted),
+      ),
+      trailing: IconButton(
+        tooltip: store.isSaved(lesson)
+            ? 'Remove saved problem'
+            : 'Save problem',
+        icon: Icon(
+          store.isSaved(lesson) ? Icons.bookmark : Icons.bookmark_border,
+        ),
+        onPressed: () => toggleSaved(lesson),
+      ),
+    );
+  }
 
   Widget _reviewPlan({bool showAll = false}) {
     final now = DateTime.now();
@@ -1851,14 +1717,14 @@ class _LearningHomeState extends State<LearningHome> {
       decoration: BoxDecoration(
         color: context.palette.sheet,
         border: Border.all(color: context.palette.line),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Expanded(child: Text('SPACED PRACTICE', style: noteLabel)),
+              const Expanded(child: Text('Reviews', style: noteLabel)),
               Text(
                 due.isEmpty
                     ? '${schedule.length} scheduled'
@@ -1869,12 +1735,12 @@ class _LearningHomeState extends State<LearningHome> {
           ),
           const SizedBox(height: 8),
           Text(
-            due.isEmpty ? 'Keep earlier patterns fresh.' : 'Time to revisit.',
+            due.isEmpty ? 'Nothing due today.' : 'Time to revisit.',
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 5),
           Text(
-            'After self-review, revisit a problem in 1, 3, 7, then 14 days. Your recall rating can bring a shaky problem back sooner or stretch a confident one. Reviews are practice, not verified solves.',
+            'Finished problems come back after 1, 3, 7, then 14 days, sooner if you found one hard.',
             style: TextStyle(
               fontSize: 13,
               height: 1.55,
@@ -1884,7 +1750,7 @@ class _LearningHomeState extends State<LearningHome> {
           if (visible.isEmpty) ...[
             const SizedBox(height: 12),
             const Text(
-              'Complete a guided session to add your first review.',
+              'Finish a problem and it will show up here.',
               style: TextStyle(fontSize: 14),
             ),
           ] else ...[
@@ -1936,29 +1802,13 @@ class _LearningHomeState extends State<LearningHome> {
       return 'Not started';
     }
 
-    final pathPatterns = <String, List<Blind75Entry>>{};
-    for (final entry in milestoneEntries) {
-      pathPatterns.putIfAbsent(entry.pattern, () => []).add(entry);
-    }
-    final patternsStarted = pathPatterns.values
-        .where(
-          (pattern) =>
-              pattern.any((entry) => statusFor(entry) != 'Not started'),
-        )
-        .length;
-    final reviewedCount = milestoneEntries
-        .where((entry) => statusFor(entry) == 'Self-reviewed')
-        .map((entry) => entry.lesson.id)
-        .toSet()
-        .length;
-    final inProgressCount = milestoneEntries
-        .where((entry) => statusFor(entry) == 'In progress')
-        .map((entry) => entry.lesson.id)
-        .toSet()
-        .length;
-    final codeReadyCount = milestoneEntries
-        .where((entry) => _hasCodeAndCases(entry.lesson))
-        .length;
+    final activeFilters = [
+      blindDifficulty != 'All',
+      curriculumProgressFilter != 'All progress',
+      savedOnly,
+      codeReadyOnly,
+      entries.length == 300 && masteryMilestone != 'All',
+    ].where((on) => on).length;
     final visibleEntries = milestoneEntries.where((entry) {
       final matchesQuery =
           normalizedQuery.isEmpty ||
@@ -1986,49 +1836,6 @@ class _LearningHomeState extends State<LearningHome> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: context.palette.sheet,
-            border: Border.all(color: context.palette.line),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                entries.length == 75
-                    ? 'LoopLoom’s prompts and explanations are original. This community study path links to the official LeetCode questions; LoopLoom is not affiliated with LeetCode.'
-                    : 'This 300-problem path combines the Blind 75 with 225 curated interview challenges. Prompts guide your reasoning; official challenge pages provide full statements. LoopLoom is not affiliated with LeetCode.',
-                style: TextStyle(
-                  fontSize: 14,
-                  height: 1.6,
-                  color: context.palette.muted,
-                ),
-              ),
-              const SizedBox(height: 6),
-              if (entries.length == 75)
-                TextButton.icon(
-                  onPressed: () async {
-                    final opened = await launchUrl(
-                      Uri.https('blind-75.com', '/'),
-                      mode: LaunchMode.externalApplication,
-                    );
-                    if (!opened && mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Could not open the list reference.'),
-                        ),
-                      );
-                    }
-                  },
-                  icon: const Icon(Icons.open_in_new, size: 18),
-                  label: const Text('View Blind 75 list reference'),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 18),
         TextField(
           onChanged: (value) => setState(() => blindQuery = value),
           textInputAction: TextInputAction.search,
@@ -2038,110 +1845,71 @@ class _LearningHomeState extends State<LearningHome> {
             hintText: 'Try “trees” or “Two Sum”',
           ),
         ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: ['All', 'Easy', 'Medium', 'Hard']
-              .map(
-                (level) => ChoiceChip(
-                  label: Text(level),
-                  selected: blindDifficulty == level,
-                  onSelected: (_) => setState(() => blindDifficulty = level),
-                ),
-              )
-              .toList(),
-        ),
         const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
+        Row(
           children: [
-            FilterChip(
-              label: const Text('Saved problems'),
-              selected: savedOnly,
-              onSelected: (value) => setState(() => savedOnly = value),
+            Expanded(
+              child: Text(
+                '${visibleEntries.length} of ${milestoneEntries.length} problems',
+                style: TextStyle(fontSize: 14, color: context.palette.muted),
+              ),
             ),
-            FilterChip(
-              key: const Key('code-ready-filter'),
-              label: Text('Code + cases · $codeReadyCount'),
-              selected: codeReadyOnly,
-              onSelected: (value) => setState(() => codeReadyOnly = value),
+            TextButton.icon(
+              key: const Key('toggle-filters'),
+              onPressed: () => setState(() => _filtersOpen = !_filtersOpen),
+              icon: Icon(_filtersOpen ? Icons.expand_less : Icons.tune),
+              label: Text(
+                activeFilters == 0 ? 'Filter' : 'Filter · $activeFilters',
+              ),
             ),
           ],
         ),
-        const SizedBox(height: 5),
-        Text(
-          'View code and cases offline. Running code needs your configured private runner.',
-          style: TextStyle(fontSize: 13, color: context.palette.muted),
-        ),
-        const SizedBox(height: 8),
-        const Text('PRACTICE STATUS', style: noteLabel),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: ['All progress', 'Not self-reviewed', 'Self-reviewed']
-              .map(
-                (status) => ChoiceChip(
-                  label: Text(status),
-                  selected: curriculumProgressFilter == status,
-                  onSelected: (_) =>
-                      setState(() => curriculumProgressFilter = status),
-                ),
-              )
-              .toList(),
-        ),
-        if (entries.length == 300) ...[
-          const SizedBox(height: 12),
-          const Text('STUDY MILESTONE', style: noteLabel),
-          const SizedBox(height: 8),
+        if (_filtersOpen) ...[
+          const SizedBox(height: 4),
           Wrap(
             spacing: 8,
             runSpacing: 8,
-            children:
-                [
-                  'All',
-                  'Core 75',
-                  'Core 150',
-                  'Breadth 250',
-                  'Mastery 300',
-                ].map((milestone) {
-                  final limit = switch (milestone) {
-                    'Core 75' => 75,
-                    'Core 150' => 150,
-                    'Breadth 250' => 250,
-                    'Mastery 300' => 300,
-                    _ => entries.length,
-                  };
-                  final count = entries
-                      .where((entry) => entry.number <= limit)
-                      .length;
-                  return ChoiceChip(
-                    label: Text('$milestone · $count'),
+            children: [
+              for (final level in ['Easy', 'Medium', 'Hard'])
+                FilterChip(
+                  label: Text(level),
+                  selected: blindDifficulty == level,
+                  onSelected: (on) =>
+                      setState(() => blindDifficulty = on ? level : 'All'),
+                ),
+              FilterChip(
+                label: const Text('Not done'),
+                selected: curriculumProgressFilter == 'Not self-reviewed',
+                onSelected: (on) => setState(
+                  () => curriculumProgressFilter = on
+                      ? 'Not self-reviewed'
+                      : 'All progress',
+                ),
+              ),
+              FilterChip(
+                label: const Text('Saved'),
+                selected: savedOnly,
+                onSelected: (value) => setState(() => savedOnly = value),
+              ),
+              FilterChip(
+                key: const Key('code-ready-filter'),
+                label: const Text('Has test cases'),
+                selected: codeReadyOnly,
+                onSelected: (value) => setState(() => codeReadyOnly = value),
+              ),
+              if (entries.length == 300)
+                for (final milestone in ['Core 75', 'Core 150', 'Breadth 250'])
+                  FilterChip(
+                    label: Text(milestone),
                     selected: masteryMilestone == milestone,
-                    onSelected: (_) =>
-                        setState(() => masteryMilestone = milestone),
-                  );
-                }).toList(),
+                    onSelected: (on) => setState(
+                      () => masteryMilestone = on ? milestone : 'All',
+                    ),
+                  ),
+            ],
           ),
+          const SizedBox(height: 12),
         ],
-        const SizedBox(height: 12),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: context.palette.sheet,
-            border: Border.all(color: context.palette.line),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Text(
-            '${visibleEntries.length} of ${milestoneEntries.length} problems shown · '
-            '$reviewedCount self-reviewed · $inProgressCount in progress · '
-            '$patternsStarted of ${pathPatterns.length} patterns practiced',
-            style: TextStyle(fontSize: 14, color: context.palette.muted),
-          ),
-        ),
         if (visibleEntries.isEmpty)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 32),
@@ -2192,11 +1960,6 @@ class _LearningHomeState extends State<LearningHome> {
                     .map((entry) => entry.lesson.id)
                     .toSet()
                     .length;
-                final patternInProgress = patternEntries
-                    .where((entry) => statusFor(entry) == 'In progress')
-                    .map((entry) => entry.lesson.id)
-                    .toSet()
-                    .length;
                 final nextPatternEntry =
                     pattern.value
                         .where((entry) => statusFor(entry) == 'In progress')
@@ -2214,8 +1977,7 @@ class _LearningHomeState extends State<LearningHome> {
                     style: const TextStyle(fontSize: 16),
                   ),
                   subtitle: Text(
-                    '$patternReviewed of ${patternEntries.length} self-reviewed · '
-                    '$patternInProgress in progress',
+                    '$patternReviewed of ${patternEntries.length} done',
                     style: const TextStyle(fontSize: 14),
                   ),
                   initiallyExpanded: normalizedQuery.isNotEmpty,
@@ -2255,10 +2017,7 @@ class _LearningHomeState extends State<LearningHome> {
     );
   }
 
-  Widget _interviewSprintPath(
-    InterviewSprint sprint, {
-    bool showDescription = true,
-  }) {
+  Widget _interviewSprintPath(InterviewSprint sprint) {
     final completedIds = store.sessions
         .where((session) => session.stage == CoachingStage.complete)
         .map((session) => session.lesson.id)
@@ -2266,84 +2025,6 @@ class _LearningHomeState extends State<LearningHome> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: context.palette.sheet,
-            border: Border.all(color: context.palette.line),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (showDescription) ...[
-                Text(
-                  sprint.description,
-                  style: TextStyle(
-                    fontSize: 15,
-                    height: 1.55,
-                    color: context.palette.muted,
-                  ),
-                ),
-                const SizedBox(height: 10),
-              ],
-              Text(
-                sprint == faangStyleRoadmap
-                    ? 'An independent study route through LoopLoom’s existing catalog. Topic coverage follows public interview-preparation guidance; these are practice candidates, not company question predictions. Progress is shared across roadmaps.'
-                    : 'Selected from LoopLoom’s guided catalog using Grind 75’s priority order and topic coverage. These are practice candidates, not predictions of a specific interview. Progress is shared across roadmaps.',
-                style: TextStyle(
-                  fontSize: 14,
-                  height: 1.55,
-                  color: context.palette.muted,
-                ),
-              ),
-              TextButton.icon(
-                onPressed: () => launchUrl(
-                  sprint == faangStyleRoadmap
-                      ? Uri.https(
-                          'www.techinterviewhandbook.org',
-                          '/coding-interview-study-plan/',
-                        )
-                      : Uri.https('www.techinterviewhandbook.org', '/grind75/'),
-                  mode: LaunchMode.externalApplication,
-                ),
-                icon: const Icon(Icons.open_in_new, size: 18),
-                label: Text(
-                  sprint == faangStyleRoadmap
-                      ? 'Study topic guidance'
-                      : 'View Grind 75 source',
-                ),
-              ),
-              if (sprint == oneWeekInterviewSprint) ...[
-                const SizedBox(height: 12),
-                const Text('READY FOR A FULL ROUND?', style: noteLabel),
-                const SizedBox(height: 6),
-                Text(
-                  'This 80/20 track refreshes the fundamentals. Medium problems are common in coding interviews, so practice more once these patterns feel comfortable.',
-                  style: TextStyle(
-                    fontSize: 14,
-                    height: 1.55,
-                    color: context.palette.muted,
-                  ),
-                ),
-                TextButton.icon(
-                  onPressed: () {
-                    setState(() {
-                      blindQuery = '';
-                      blindDifficulty = 'Medium';
-                      curriculumProgressFilter = 'All progress';
-                      savedOnly = false;
-                    });
-                    _selectTrack(3);
-                  },
-                  icon: const Icon(Icons.arrow_forward, size: 18),
-                  label: const Text('Continue with Blind 75 Medium'),
-                ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
         for (final (dayIndex, day) in sprint.days.indexed)
           Builder(
             builder: (context) {
@@ -2361,6 +2042,7 @@ class _LearningHomeState extends State<LearningHome> {
                   .where((entry) => completedIds.contains(entry.lesson.id))
                   .length;
               return Card(
+                margin: const EdgeInsets.only(bottom: 10),
                 clipBehavior: Clip.antiAlias,
                 child: ExpansionTile(
                   key: PageStorageKey<String>(
@@ -2376,7 +2058,7 @@ class _LearningHomeState extends State<LearningHome> {
                     ),
                   ),
                   subtitle: Text(
-                    '$reviewed of ${entries.length} self-reviewed · ${day.focus}',
+                    '$reviewed of ${entries.length} done · ${day.focus}',
                     style: const TextStyle(fontSize: 14, height: 1.4),
                   ),
                   children: [
@@ -2396,185 +2078,115 @@ class _LearningHomeState extends State<LearningHome> {
     );
   }
 
-  Widget _roadmaps() => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      const Text('CHOOSE YOUR DIRECTION', style: noteLabel),
-      const SizedBox(height: 18),
-      const Text(
-        'A path, at your pace.',
-        style: TextStyle(
-          fontSize: 32,
-          fontWeight: FontWeight.w500,
-          letterSpacing: -1,
-        ),
-      ),
-      const SizedBox(height: 12),
-      Text(
-        'Choose a focused track. Every lesson is available from the start; return to a pattern whenever you need it.',
-        style: TextStyle(height: 1.6, color: context.palette.muted),
-      ),
-      const SizedBox(height: 32),
-      trackPicker(),
-      const SizedBox(height: 24),
-      const Text('AVAILABLE NOW', style: noteLabel),
-      const SizedBox(height: 10),
-      Text(
-        trackTitle,
-        style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w500),
-      ),
-      const SizedBox(height: 10),
-      Text(
-        '${reviewedInTrack()} of ${trackLessons.length} self-reviewed · no test-verified solves yet',
-        style: TextStyle(fontSize: 13, color: context.palette.muted),
-      ),
-      const SizedBox(height: 18),
-      LinearProgressIndicator(
-        value: reviewedInTrack() / trackLessons.length,
-        minHeight: 3,
-      ),
-      const SizedBox(height: 24),
-      Text(switch (track) {
-        0 => 'Build confidence with lookup, sorted search, and fixed windows.',
-        1 =>
-          'Practice windows, search boundaries, strings, heaps, trees, linked lists, graphs, backtracking, and dynamic programming.',
-        2 =>
-          'The starter path combines three warm-ups with twenty-seven intermediate pattern lessons.',
-        3 =>
-          'A 75-question interview-preparation path arranged by patterns and study phases, with one guided reasoning sequence per problem.',
-        5 => oneWeekInterviewSprint.description,
-        6 => lastDayInterviewSprint.description,
-        7 => faangStyleRoadmap.description,
-        _ =>
-          'A 300-problem interview path across core and advanced patterns. Choose three or five coaching steps per attempt; official challenge pages provide full statements.',
-      }, style: TextStyle(fontSize: 13, height: 1.65, color: context.palette.muted)),
-      const SizedBox(height: 16),
-      if (track == 3 || track == 4) ...[
-        _curriculumPath(track == 3 ? blind75Entries : mastery300Entries),
-      ] else if (track >= 5) ...[
-        _interviewSprintPath(
-          track == 5
-              ? oneWeekInterviewSprint
-              : track == 6
-              ? lastDayInterviewSprint
-              : faangStyleRoadmap,
-          showDescription: false,
-        ),
-      ] else ...[
-        ...trackLessons.indexed.map(
-          (item) => _lessonTile(item.$2, item.$1 + 1),
-        ),
-      ],
-      const SizedBox(height: 32),
-      const Text('300-PROBLEM ROADMAP', style: noteLabel),
-      const SizedBox(height: 14),
-      _mastery300Plan(),
-      const SizedBox(height: 16),
-      Text(
-        'The 300 guided entries use original LoopLoom coaching prompts. Content remains under editorial review. Reference-case execution covers the one-week track and other supported lessons.',
-        style: TextStyle(
-          fontSize: 12,
-          height: 1.65,
-          color: context.palette.muted,
-        ),
-      ),
-    ],
-  );
-
-  Widget _mastery300Plan() {
-    const patterns = <(String, int)>[
-      ('Arrays, strings & hashing', 26),
-      ('Two pointers', 15),
-      ('Sliding window', 11),
-      ('Binary search', 16),
-      ('Linked lists', 16),
-      ('Stacks & monotonic structures', 16),
-      ('Trees & BSTs', 27),
-      ('Tries', 5),
-      ('Backtracking', 19),
-      ('Heaps & top-k', 15),
-      ('Graph traversal & modeling', 25),
-      ('Advanced graphs', 15),
-      ('One-dimensional DP', 21),
-      ('Two-dimensional DP', 20),
-      ('Greedy', 17),
-      ('Intervals', 9),
-      ('Bit manipulation', 12),
-      ('Math & geometry', 15),
-    ];
-    const milestones = <(String, String)>[
-      ('Core 75', 'Blind 75 · available'),
-      ('Core 150', 'Available · deepen the core patterns'),
-      ('Breadth 250', 'Available · practice across every family'),
-      ('Mastery 300', 'Available · advanced and mixed-pattern practice'),
-    ];
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: ExpansionTile(
-        key: const PageStorageKey<String>('mastery-300-plan'),
-        leading: const Icon(Icons.route_outlined),
-        title: const Text('Interview Mastery · 300'),
-        subtitle: Text(
-          '${mastery300Entries.length} guided problems · 18 target pattern families',
-        ),
-        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-        expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'A staged interview path: learn the core patterns, widen coverage, then practice advanced variants and mixed-pattern problems. All 300 challenge entries are available; official challenge pages provide full problem statements.',
-            style: TextStyle(height: 1.6, color: context.palette.muted),
+  Widget _practice() {
+    final reviewed = reviewedInTrack();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _pageTitle('Practice'),
+        const SizedBox(height: 18),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: context.palette.sheet,
+            border: Border.all(color: context.palette.line),
+            borderRadius: BorderRadius.circular(16),
           ),
-          const SizedBox(height: 16),
-          for (final milestone in milestones)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              leading: Icon(
-                milestone.$1 == 'Core 75'
-                    ? Icons.check_circle_outline
-                    : Icons.circle_outlined,
-              ),
-              title: Text(milestone.$1),
-              subtitle: Text(milestone.$2),
-              trailing: const Text('LIVE', style: noteLabel),
-            ),
-          const Divider(height: 28),
-          Text(
-            'PATTERN TARGETS · ${patterns.fold<int>(0, (sum, item) => sum + item.$2)} TOTAL',
-            style: noteLabel,
-          ),
-          const SizedBox(height: 8),
-          for (final pattern in patterns)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 5),
-              child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
                 children: [
-                  Expanded(child: Text(pattern.$1)),
-                  Text('${pattern.$2}'),
+                  Text(
+                    _pathName,
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  TextButton.icon(
+                    key: const Key('change-path'),
+                    onPressed: _choosePath,
+                    icon: const Icon(Icons.swap_horiz, size: 20),
+                    label: const Text('Change path'),
+                  ),
                 ],
               ),
-            ),
-          const SizedBox(height: 12),
+              Text(
+                _paths.firstWhere((path) => path.$1 == track).$3,
+                style: TextStyle(color: context.palette.muted),
+              ),
+              const SizedBox(height: 14),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(99),
+                child: LinearProgressIndicator(
+                  value: reviewed / trackLessons.length,
+                  minHeight: 6,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '$reviewed of ${trackLessons.length} done',
+                style: TextStyle(fontSize: 14, color: context.palette.muted),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        if (track == 3 || track == 4)
+          _curriculumPath(track == 3 ? blind75Entries : mastery300Entries)
+        else if (track >= 5)
+          _interviewSprintPath(switch (track) {
+            5 => oneWeekInterviewSprint,
+            6 => lastDayInterviewSprint,
+            _ => faangStyleRoadmap,
+          })
+        else
+          for (final (index, lesson) in trackLessons.indexed)
+            _lessonTile(lesson, index + 1),
+        if (track >= 3) ...[
+          const SizedBox(height: 16),
           Text(
-            'Problem choices will favor reusable interview techniques and topic coverage. “Interview relevant” is a curation goal, not a promise about any specific company or interview.',
+            'Hints and explanations are written by Reasonmint. Full problem statements open on LeetCode, which is not affiliated with us.',
             style: TextStyle(
               fontSize: 13,
-              height: 1.55,
+              height: 1.5,
               color: context.palette.muted,
             ),
           ),
+          if (_pathSource case final source?)
+            TextButton.icon(
+              onPressed: () =>
+                  launchUrl(source, mode: LaunchMode.externalApplication),
+              icon: const Icon(Icons.open_in_new, size: 18),
+              label: const Text('Where this list comes from'),
+            ),
         ],
-      ),
+      ],
     );
   }
 
-  Widget _history() {
+  Uri? get _pathSource => switch (track) {
+    3 => Uri.https('blind-75.com', '/'),
+    5 || 6 => Uri.https('www.techinterviewhandbook.org', '/grind75/'),
+    7 => Uri.https(
+      'www.techinterviewhandbook.org',
+      '/coding-interview-study-plan/',
+    ),
+    _ => null,
+  };
+
+  Widget _progress() {
     final allSessions = store.sessions;
     final query = historyQuery.trim().toLowerCase();
     final visibleSessions = allSessions.where((session) {
       final matchesStatus = switch (historyFilter) {
         'In progress' => session.stage != CoachingStage.complete,
-        'Self-reviewed' => session.stage == CoachingStage.complete,
+        'Finished' => session.stage == CoachingStage.complete,
         _ => true,
       };
       final searchText =
@@ -2589,91 +2201,70 @@ class _LearningHomeState extends State<LearningHome> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('YOUR WORK, REVISITED', style: noteLabel),
-        const SizedBox(height: 18),
-        const Text(
-          'A record of your thinking.',
-          style: TextStyle(
-            fontSize: 32,
-            fontWeight: FontWeight.w500,
-            letterSpacing: -1,
-          ),
+        _pageTitle(
+          'Progress',
+          store.selfReviewed == 1
+              ? '1 problem finished'
+              : '${store.selfReviewed} problems finished',
         ),
+        const SizedBox(height: 18),
+        if (allSessions.isEmpty)
+          _firstAttemptCard()
+        else ...[
+          _reviewPlan(showAll: true),
+          const SizedBox(height: 12),
+          _insightJournal(visibleSessions, searchActive: query.isNotEmpty),
+        ],
         const SizedBox(height: 12),
-        Text(
-          'Your attempts, drafts, and the questions that helped.',
-          style: TextStyle(color: context.palette.muted, height: 1.6),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          'Saved on this device. Clearing browser data or uninstalling the app removes local work.',
-          style: TextStyle(fontSize: 12, color: context.palette.muted),
-        ),
-        const SizedBox(height: 18),
         _savedProblems(),
-        const SizedBox(height: 18),
-        _reviewPlan(showAll: true),
-        const SizedBox(height: 32),
-        TextField(
-          controller: _historySearchController,
-          onChanged: (value) => setState(() => historyQuery = value),
-          textInputAction: TextInputAction.search,
-          decoration: InputDecoration(
-            labelText: 'Find an attempt',
-            hintText: 'Problem, pattern, language, or insight',
-            prefixIcon: const Icon(Icons.search),
-            suffixIcon: historyQuery.isEmpty
-                ? null
-                : IconButton(
-                    tooltip: 'Clear search',
-                    onPressed: _clearHistorySearch,
-                    icon: const Icon(Icons.close),
-                  ),
+        if (allSessions.isNotEmpty) ...[
+          const SizedBox(height: 28),
+          const Text(
+            'Attempts',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
           ),
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: ['All attempts', 'In progress', 'Self-reviewed']
-              .map(
-                (filter) => ChoiceChip(
-                  label: Text(filter),
-                  selected: historyFilter == filter,
-                  onSelected: (_) => setState(() => historyFilter = filter),
-                ),
-              )
-              .toList(),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          '${visibleSessions.length} of ${allSessions.length} attempts',
-          style: TextStyle(fontSize: 14, color: context.palette.muted),
-        ),
-        const SizedBox(height: 12),
-        _insightJournal(visibleSessions, searchActive: query.isNotEmpty),
-        const SizedBox(height: 16),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _historySearchController,
+            onChanged: (value) => setState(() => historyQuery = value),
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              labelText: 'Find an attempt',
+              hintText: 'Problem, pattern, language, or insight',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: historyQuery.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear search',
+                      onPressed: _clearHistorySearch,
+                      icon: const Icon(Icons.close),
+                    ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: ['All attempts', 'In progress', 'Finished']
+                .map(
+                  (filter) => ChoiceChip(
+                    label: Text(filter),
+                    selected: historyFilter == filter,
+                    onSelected: (_) => setState(() => historyFilter = filter),
+                  ),
+                )
+                .toList(),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            '${visibleSessions.length} of ${allSessions.length} attempts',
+            style: TextStyle(fontSize: 14, color: context.palette.muted),
+          ),
+        ],
         if (store.unavailableAttempts > 0)
           Text(
             '${store.unavailableAttempts} older attempts could not be opened. Their saved records have been kept.',
             style: const TextStyle(fontSize: 12, height: 1.6),
-          ),
-        if (store.sessions.isEmpty)
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Divider(),
-              const SizedBox(height: 24),
-              const Text(
-                'Your first attempt starts here.',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w500),
-              ),
-              const SizedBox(height: 18),
-              FilledButton(
-                onPressed: () => openLesson(interviewLessons.first),
-                child: const Text('Try a lesson'),
-              ),
-            ],
           ),
         if (allSessions.isNotEmpty && visibleSessions.isEmpty)
           Padding(
@@ -2720,6 +2311,31 @@ class _LearningHomeState extends State<LearningHome> {
     );
   }
 
+  Widget _firstAttemptCard() => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Nothing here yet',
+            style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Your attempts, notes and reviews will appear here after your first problem.',
+            style: TextStyle(color: context.palette.muted),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: () => openLesson(trackLessons.first),
+            child: const Text('Start a problem'),
+          ),
+        ],
+      ),
+    ),
+  );
+
   Widget _insightJournal(
     List<SessionController> visibleSessions, {
     required bool searchActive,
@@ -2734,15 +2350,13 @@ class _LearningHomeState extends State<LearningHome> {
       clipBehavior: Clip.antiAlias,
       child: ExpansionTile(
         leading: const Icon(Icons.lightbulb_outline),
-        title: const Text('Insights & mistakes'),
+        title: const Text('Your takeaways'),
         subtitle: Text('${entries.length} problems with a reflection'),
         children: entries.isEmpty
             ? const [
                 Padding(
                   padding: EdgeInsets.all(18),
-                  child: Text(
-                    'Finish a guided session to save your first insight.',
-                  ),
+                  child: Text('Finish a problem to save your first takeaway.'),
                 ),
               ]
             : [
@@ -2787,13 +2401,13 @@ class _LearningHomeState extends State<LearningHome> {
               Text(session.lesson.pattern, style: noteLabel),
               if (session.takeaway.isNotEmpty) ...[
                 const SizedBox(height: 16),
-                const Text('YOUR TAKEAWAY', style: noteLabel),
+                const Text('Your takeaway', style: noteLabel),
                 const SizedBox(height: 6),
                 SelectableText(session.takeaway),
               ],
               if (session.reflection.isNotEmpty) ...[
                 const SizedBox(height: 16),
-                const Text('YOUR REFLECTION', style: noteLabel),
+                const Text('Your reflection', style: noteLabel),
                 const SizedBox(height: 6),
                 SelectableText(session.reflection),
               ],
@@ -2830,7 +2444,7 @@ class _LearningHomeState extends State<LearningHome> {
                 Padding(
                   padding: EdgeInsets.all(18),
                   child: Text(
-                    'Save a problem from a roadmap to return to it here.',
+                    'Tap the bookmark on any problem to keep it here.',
                   ),
                 ),
               ]
@@ -2897,8 +2511,8 @@ class _ProblemSearchDelegate extends SearchDelegate<Lesson?> {
           padding: const EdgeInsets.fromLTRB(8, 6, 8, 12),
           child: Text(
             term.isEmpty
-                ? 'POPULAR INTERVIEW PRACTICE'
-                : '${lessons.length}${lessons.length == 60 ? '+' : ''} MATCHES',
+                ? 'Popular problems'
+                : '${lessons.length}${lessons.length == 60 ? '+' : ''} matches',
             style: noteLabel,
           ),
         ),

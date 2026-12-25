@@ -314,7 +314,8 @@ interface ProductStore {
     result: 'Both stock and order changes commit, or neither does.',
     application:
         'The shop checkout service makes stock reservation and order creation one database operation.',
-    appCode: '''const result = await createOrder(db, userId, productId, quantity);
+    appCode:
+        '''const result = await createOrder(db, userId, productId, quantity);
 if (result.kind === 'out_of_stock') {
   return Response.json({ error: 'Out of stock' }, { status: 409 });
 }
