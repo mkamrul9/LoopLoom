@@ -9,7 +9,7 @@ Reasonmint is a coding interview coach for Android and the web. It helps you wor
 ## What you can do
 
 - **Today:** one clear next thing to practice.
-- **Learn:** 18 patterns with step-through visuals and code in C++, Python, JavaScript and TypeScript, plus 53 short lessons on databases, backend and frontend.
+- **Learn:** 18 patterns with animated dry runs and code in C++, Python, JavaScript and TypeScript, plus 53 short lessons on databases, backend and frontend.
 - **Practice:** eight paths, from three warm-ups to all 300 problems. Each problem is three steps: understand, plan, code. Add a dry run and reflection if you want more.
 - **Progress:** attempts, takeaways, and reviews that come back on a schedule.
 - **A coach inside the app:** a small model reads your answer on your device and asks about what's missing. It works offline and never claims your answer is right. [How it works](docs/ON_DEVICE_COACH.md)
