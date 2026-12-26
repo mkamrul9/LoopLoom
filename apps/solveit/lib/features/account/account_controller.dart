@@ -33,6 +33,9 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   bool _disposed = false, _busy = false, _applying = false, _again = false;
 
   AccountUser? user;
+
+  /// The account was deleted or its password changed on another device.
+  bool endedElsewhere = false;
   SyncStatus status = SyncStatus.idle;
   DateTime? syncedAt;
 
@@ -89,6 +92,7 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _signIn(Future<AccountUser> Function() action) async {
     await _start();
     user = await action();
+    endedElsewhere = false;
     notifyListeners();
     unawaited(syncNow());
   }
@@ -119,6 +123,14 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
     _applying = true;
     try {
+      // Access can outlive a deleted account by up to an hour. Without this
+      // check, another device could upload the deleted work again.
+      if (!await _service.isStillSignedIn()) {
+        await _service.signOut();
+        _forget();
+        endedElsewhere = true;
+        return false;
+      }
       await _sync.run(current.id);
       status = SyncStatus.synced;
       syncedAt = DateTime.now();
@@ -143,7 +155,9 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   Future<bool> signOut({bool evenIfUnsaved = false}) async {
     if (status != SyncStatus.differentAccount) {
       await _running;
-      if (!await syncNow() && !evenIfUnsaved) return false;
+      final saved = await syncNow();
+      if (user == null) return true; // Already ended. The work stays here.
+      if (!saved && !evenIfUnsaved) return false;
     }
     _busy = true;
     try {

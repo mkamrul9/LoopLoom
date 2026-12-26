@@ -66,7 +66,7 @@ class _Cloud implements CloudStore {
 class _Service implements AccountService {
   String id = 'ari';
   AccountUser? current;
-  bool deleted = false;
+  bool deleted = false, ended = false;
   int starts = 0;
 
   AccountUser _user() => current = AccountUser(
@@ -80,6 +80,9 @@ class _Service implements AccountService {
     starts++;
     return current;
   }
+
+  @override
+  Future<bool> isStillSignedIn() async => !ended;
 
   @override
   Future<AccountUser> signInWithGoogle() async => _user();
@@ -323,6 +326,26 @@ void main() {
       expect(store.sessions, isEmpty);
       expect(cloud.attempts['sam'], isNull);
       expect(cloud.attempts['ari'], hasLength(1));
+    });
+
+    test('a deleted account gets nothing back from this device', () async {
+      store.startOrResume(pilotLessons.first).saveReasoningDraft('Ari');
+      await account.signIn('ari@example.com', 'right-password');
+      await account.syncNow();
+      cloud.attempts.clear(); // Deleted on another device.
+      cloud.preferences.clear();
+      service.ended = true;
+      expect(await account.syncNow(), isFalse);
+      expect(account.user, isNull);
+      expect(account.endedElsewhere, isTrue);
+      expect(cloud.attempts, isEmpty);
+      expect(cloud.preferences, isEmpty);
+      expect(store.sessions, hasLength(1));
+      // After a password change the same account simply continues.
+      service.ended = false;
+      await account.signIn('ari@example.com', 'right-password');
+      expect(account.endedElsewhere, isFalse);
+      expect(await account.syncNow(), isTrue);
     });
 
     test(

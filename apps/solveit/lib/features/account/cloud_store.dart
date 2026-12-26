@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../coaching/firebase_runtime_config.dart';
+
 class CloudAttempt {
   const CloudAttempt({
     required this.id,
@@ -33,6 +35,9 @@ class FirestoreCloudStore implements CloudStore {
   FirestoreCloudStore() {
     // The local workbook is already the offline copy.
     _db.settings = const Settings(persistenceEnabled: false);
+    if (FirebaseRuntimeConfig.usesLocalFirebase) {
+      _db.useFirestoreEmulator('127.0.0.1', 8181);
+    }
   }
   final _db = FirebaseFirestore.instance;
   static const _timeout = Duration(seconds: 20);

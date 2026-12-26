@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../ui/app_theme.dart';
@@ -96,7 +97,17 @@ class _AccountScreenState extends State<AccountScreen> {
   Widget build(BuildContext context) {
     final account = _account;
     return Scaffold(
-      appBar: AppBar(title: const Text('Account')),
+      appBar: AppBar(
+        title: const Text('Account'),
+        // Opened from a link, there is no earlier page to go back to.
+        leading: Navigator.canPop(context)
+            ? null
+            : IconButton(
+                tooltip: 'Go to Today',
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () => context.go('/'),
+              ),
+      ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -114,7 +125,12 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   List<Widget> _feedback() => [
-    if (_error ?? _notice case final message?)
+    if (_error ??
+            _notice ??
+            (_account.endedElsewhere
+                ? 'You’ve been signed out because your account changed on another device. Your work is still here. Sign in again to back it up.'
+                : null)
+        case final message?)
       Semantics(
         liveRegion: true,
         child: Container(

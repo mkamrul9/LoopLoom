@@ -27,6 +27,10 @@ class AccountCancelled implements Exception {
 abstract interface class AccountService {
   /// Connects and returns the remembered user, if any.
   Future<AccountUser?> start();
+
+  /// Whether this sign-in is still accepted. It ends when the account is
+  /// deleted or turned off, or its password changes, on another device.
+  Future<bool> isStillSignedIn();
   Future<AccountUser> signInWithGoogle();
   Future<AccountUser> signIn(String email, String password);
   Future<AccountUser> createAccount(String email, String password);
@@ -44,6 +48,26 @@ class FirebaseAccountService implements AccountService {
     await FirebaseRuntimeConfig.initialize();
     final user = await _auth.authStateChanges().first;
     return user == null ? null : _map(user);
+  }
+
+  @override
+  Future<bool> isStillSignedIn() async {
+    final user = _auth.currentUser;
+    if (user == null) return false;
+    try {
+      await user.reload();
+      return true;
+    } on FirebaseAuthException catch (error) {
+      if (const {
+        'user-not-found',
+        'user-disabled',
+        'user-token-expired',
+        'invalid-user-token',
+      }.contains(error.code)) {
+        return false;
+      }
+      rethrow; // Offline, for example. The sign-in may still be fine.
+    }
   }
 
   AccountUser _map(User user) => AccountUser(

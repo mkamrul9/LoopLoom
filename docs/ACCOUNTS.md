@@ -9,9 +9,20 @@ Signing in is optional. Guests never contact the account service. An account bac
 - **Stays on the device:** code runner address and token, and the Gemini consent.
 - **Sign out:** saves first, then removes the work from the device. If saving fails, the learner is warned.
 - **Another account on the same device:** nothing is mixed; the learner chooses.
-- **Delete account:** asks for identity again, removes the online copy, then the account. Work on the device stays.
+- **Delete account:** asks for identity again, removes the online copy, then the account. Work on the device stays. Other devices check that the account still exists before each backup, so they cannot upload deleted work again.
 
 Code: `apps/solveit/lib/features/account/`. Tests: `apps/solveit/test/account_test.dart` and `services/firestore_rules` (`npm install`, then `npm test`; needs Java).
+
+Before a release, also run the real app through sign-up, sync, separation and deletion with made-up accounts. It uses Firebase emulators on this computer, never the live project:
+
+```powershell
+cd apps/solveit
+flutter build web --profile --no-pub --no-web-resources-cdn --dart-define=REASONMINT_LOCAL_FIREBASE=true --output build/web-local-firebase
+cd ../../services/firestore_rules
+npm run test:accounts
+```
+
+Release builds ignore `REASONMINT_LOCAL_FIREBASE`. The run cannot check Google's sign-in window, real emails, App Check or Android.
 
 ## One-time setup in the Firebase console
 
