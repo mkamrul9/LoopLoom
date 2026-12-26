@@ -3,17 +3,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:looploom/data/code_specs.dart';
-import 'package:looploom/data/interview_sprints.dart';
-import 'package:looploom/data/lesson_catalog.dart';
-import 'package:looploom/data/session_repository.dart';
-import 'package:looploom/data/sprint_references.dart';
-import 'package:looploom/domain/learner_preferences.dart';
-import 'package:looploom/domain/lesson.dart';
-import 'package:looploom/features/coaching/reference_runner.dart';
-import 'package:looploom/features/coaching/session_controller.dart';
-import 'package:looploom/ui/code_workspace.dart';
-import 'package:looploom/ui/looploom_theme.dart';
+import 'package:reasonmint/data/code_specs.dart';
+import 'package:reasonmint/data/interview_sprints.dart';
+import 'package:reasonmint/data/lesson_catalog.dart';
+import 'package:reasonmint/data/session_repository.dart';
+import 'package:reasonmint/data/sprint_references.dart';
+import 'package:reasonmint/domain/learner_preferences.dart';
+import 'package:reasonmint/domain/lesson.dart';
+import 'package:reasonmint/features/coaching/reference_runner.dart';
+import 'package:reasonmint/features/coaching/session_controller.dart';
+import 'package:reasonmint/ui/code_workspace.dart';
+import 'package:reasonmint/ui/app_theme.dart';
 
 void main() {
   test('three more Blind 75 lessons have runnable four-language code', () {

@@ -51,6 +51,11 @@ class PreviewTests(unittest.TestCase):
         self.assertNotEqual(first, self.fetch('/')[2])
         self.assertNotEqual(bootstrap, self.fetch('/flutter_bootstrap.js')[2])
 
+    def test_in_app_links_open_the_app_but_missing_files_do_not(self):
+        self.assertEqual(self.fetch('/learn')[2], self.fetch('/')[2])
+        self.assertEqual(self.fetch('/learn/lesson-1')[0], 200)
+        self.assertEqual(self.fetch('/missing.js')[0], 404)
+
     def test_query_assets_and_head_requests_disable_caching(self):
         status, headers, body = self.fetch('/main.dart.js?v=old')
         self.assertEqual((status, headers['Cache-Control'], body), (200, 'no-store', 'first build'))

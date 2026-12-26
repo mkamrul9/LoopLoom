@@ -5,7 +5,7 @@ import '../../data/interview_diagnostic.dart';
 import '../../data/mastery300_curriculum.dart';
 import '../../domain/lesson.dart';
 import '../../features/coaching/session_controller.dart';
-import '../../ui/looploom_theme.dart';
+import '../../ui/app_theme.dart';
 import '../../ui/readable_surface.dart';
 
 class InterviewDiagnosticScreen extends StatefulWidget {
@@ -137,7 +137,7 @@ class _InterviewDiagnosticScreenState extends State<InterviewDiagnosticScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('A QUICK STARTING POINT', style: noteLabel),
+        const Text('A quick starting point', style: noteLabel),
         const SizedBox(height: 18),
         const Text(
           'Find your next pattern to practice.',
@@ -163,7 +163,7 @@ class _InterviewDiagnosticScreenState extends State<InterviewDiagnosticScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('ABOUT THIS CHECK', style: noteLabel),
+              const Text('About this check', style: noteLabel),
               const SizedBox(height: 10),
               const Text(
                 'Around 5 minutes · No code editor · Saved on this device',
@@ -252,7 +252,7 @@ class _InterviewDiagnosticScreenState extends State<InterviewDiagnosticScreen> {
         Row(
           children: [
             const Expanded(
-              child: Text('INTERVIEW PATTERN CHECK', style: noteLabel),
+              child: Text('Interview pattern check', style: noteLabel),
             ),
             Text(
               '${_questionIndex + 1} / ${interviewDiagnostic.length}',
@@ -274,7 +274,7 @@ class _InterviewDiagnosticScreenState extends State<InterviewDiagnosticScreen> {
           ),
         ),
         const SizedBox(height: 28),
-        Text(question.pattern.toUpperCase(), style: noteLabel),
+        Text(question.pattern, style: noteLabel),
         const SizedBox(height: 12),
         Text(
           question.prompt,
@@ -417,7 +417,7 @@ class _InterviewDiagnosticScreenState extends State<InterviewDiagnosticScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('YOUR PRACTICE PLAN', style: noteLabel),
+        const Text('Your practice plan', style: noteLabel),
         const SizedBox(height: 14),
         Text(
           _score == interviewDiagnostic.length
@@ -475,7 +475,7 @@ class _InterviewDiagnosticScreenState extends State<InterviewDiagnosticScreen> {
           (item) => _recommendation(item.$2, item.$1 + 1),
         ),
         const SizedBox(height: 28),
-        const Text('A FEW NOTES TO KEEP', style: noteLabel),
+        const Text('A few notes to keep', style: noteLabel),
         const SizedBox(height: 4),
         ...interviewDiagnostic.map(_answerReview),
         const SizedBox(height: 16),

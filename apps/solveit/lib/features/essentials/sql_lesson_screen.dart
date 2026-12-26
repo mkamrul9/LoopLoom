@@ -1,29 +1,37 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../features/coaching/session_controller.dart';
-import '../../ui/looploom_theme.dart';
+import '../../ui/app_theme.dart';
 import '../../ui/readable_surface.dart';
+import '../patterns/dry_run.dart';
+import 'course_animations.dart';
 import 'lesson_check.dart';
 import 'sql_course.dart';
-import 'essentials_trace_view.dart';
 
 class SqlLessonScreen extends StatefulWidget {
-  const SqlLessonScreen({super.key, required this.lesson, required this.store});
+  const SqlLessonScreen({
+    super.key,
+    required this.lesson,
+    required this.store,
+    this.onNext,
+  });
   final SqlLesson lesson;
   final PracticeStore store;
+  final ValueChanged<SqlLesson>? onNext;
 
   @override
   State<SqlLessonScreen> createState() => _SqlLessonScreenState();
 }
 
 class _SqlLessonScreenState extends State<SqlLessonScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
+  static const _watch = 2;
   late final TabController _tabs;
-  int _step = 0;
-  Timer? _timer;
+  late final _player = DryRunPlayer(
+    courseAnimations[widget.lesson.id]!(),
+    this,
+  );
 
   @override
   void initState() {
@@ -31,39 +39,21 @@ class _SqlLessonScreenState extends State<SqlLessonScreen>
     _tabs = TabController(length: 5, vsync: this);
     _tabs.addListener(() {
       if (mounted) setState(() {});
-      if (_tabs.index != 2) _timer?.cancel();
+      if (_tabs.index != _watch) _player.pause();
     });
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _player.dispose();
     _tabs.dispose();
     super.dispose();
   }
 
-  void _move(int value) {
-    _timer?.cancel();
-    setState(() => _step = value.clamp(0, widget.lesson.trace.length - 1));
-  }
-
-  void _play() {
-    if (_timer?.isActive == true) {
-      _timer?.cancel();
-      setState(() {});
-      return;
-    }
-    if (_step == widget.lesson.trace.length - 1) _step = 0;
-    _timer = Timer.periodic(const Duration(milliseconds: 1700), (timer) {
-      if (!mounted) return;
-      if (_step == widget.lesson.trace.length - 1) {
-        timer.cancel();
-        setState(() {});
-      } else {
-        setState(() => _step++);
-      }
-    });
-    setState(() {});
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _player.reduceMotion = MediaQuery.disableAnimationsOf(context);
   }
 
   @override
@@ -79,21 +69,24 @@ class _SqlLessonScreenState extends State<SqlLessonScreen>
           tabs: const [
             Tab(text: 'Learn'),
             Tab(text: 'SQL'),
-            Tab(text: 'Visual'),
+            Tab(text: 'Watch'),
             Tab(text: 'In software'),
             Tab(text: 'Check'),
           ],
         ),
       ),
-      bottomNavigationBar: _tabs.index == 2
+      bottomNavigationBar: _tabs.index == _watch
           ? SafeArea(
               top: false,
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                child: Center(
+                  heightFactor: 1,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    child: DryRunControls(player: _player),
+                  ),
                 ),
-                child: Center(heightFactor: 1, child: _traceControls()),
               ),
             )
           : null,
@@ -104,6 +97,18 @@ class _SqlLessonScreenState extends State<SqlLessonScreen>
             _label('CONCEPT'),
             _heading(widget.lesson.summary),
             _body(widget.lesson.concept),
+            const SizedBox(height: 14),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  _tabs.animateTo(_watch);
+                  _player.start();
+                },
+                icon: const Icon(Icons.play_arrow_outlined),
+                label: const Text('Watch it run'),
+              ),
+            ),
             _section('Why it matters', widget.lesson.why),
             _section('When to use it', widget.lesson.when),
             _section('How it works', widget.lesson.operation),
@@ -119,29 +124,10 @@ class _SqlLessonScreenState extends State<SqlLessonScreen>
             ),
           ]),
           _panel([
-            _label('ILLUSTRATED TRACE'),
-            _heading('Watch the data move'),
-            _body(
-              'This walkthrough illustrates the sample; it does not execute SQL.',
-            ),
-            const SizedBox(height: 18),
-            LinearProgressIndicator(
-              value: (_step + 1) / widget.lesson.trace.length,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              '${_step + 1} / ${widget.lesson.trace.length} · ${widget.lesson.trace[_step].title}',
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 5),
-            _body(widget.lesson.trace[_step].explanation),
-            const SizedBox(height: 18),
-            EssentialsTraceView(
-              input: widget.lesson.traceInput,
-              active: widget.lesson.trace[_step].active,
-              output: widget.lesson.trace[_step].output,
-              stepIndex: _step,
-              stepCount: widget.lesson.trace.length,
+            DryRunView(
+              player: _player,
+              code: widget.lesson.sql,
+              codeTitle: 'SQL for this step',
             ),
           ]),
           _panel([
@@ -163,12 +149,23 @@ class _SqlLessonScreenState extends State<SqlLessonScreen>
               question: widget.lesson.check,
               answer: widget.lesson.answer,
               store: widget.store,
+              nextTitle: _nextLesson?.title,
+              onNext: _nextLesson == null || widget.onNext == null
+                  ? null
+                  : () => widget.onNext!(_nextLesson!),
             ),
           ]),
         ],
       ),
     ),
   );
+
+  SqlLesson? get _nextLesson {
+    final index = sqlLessons.indexWhere((item) => item.id == widget.lesson.id);
+    return index >= 0 && index + 1 < sqlLessons.length
+        ? sqlLessons[index + 1]
+        : null;
+  }
 
   Widget _panel(List<Widget> children) => Center(
     child: ConstrainedBox(
@@ -249,40 +246,5 @@ class _SqlLessonScreenState extends State<SqlLessonScreen>
         ),
       ),
     ],
-  );
-
-  Widget _traceControls() => ConstrainedBox(
-    constraints: const BoxConstraints(maxWidth: 760),
-    child: Wrap(
-      spacing: 8,
-      children: [
-        OutlinedButton.icon(
-          onPressed: _step == 0 ? null : () => _move(_step - 1),
-          icon: const Icon(Icons.arrow_back, size: 17),
-          label: const Text('Back'),
-        ),
-        FilledButton.tonalIcon(
-          onPressed: _play,
-          icon: Icon(
-            _timer?.isActive == true ? Icons.pause : Icons.play_arrow,
-            size: 18,
-          ),
-          label: Text(
-            _timer?.isActive == true
-                ? 'Pause'
-                : _step == widget.lesson.trace.length - 1
-                ? 'Replay'
-                : 'Play',
-          ),
-        ),
-        OutlinedButton.icon(
-          onPressed: _step == widget.lesson.trace.length - 1
-              ? null
-              : () => _move(_step + 1),
-          icon: const Icon(Icons.arrow_forward, size: 17),
-          label: const Text('Next'),
-        ),
-      ],
-    ),
   );
 }

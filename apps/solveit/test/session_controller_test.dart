@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:looploom/data/pilot_lessons.dart';
-import 'package:looploom/data/session_repository.dart';
-import 'package:looploom/domain/lesson.dart';
-import 'package:looploom/features/coaching/session_controller.dart';
+import 'package:reasonmint/data/pilot_lessons.dart';
+import 'package:reasonmint/data/session_repository.dart';
+import 'package:reasonmint/domain/lesson.dart';
+import 'package:reasonmint/features/coaching/session_controller.dart';
 
 void main() {
   test('focused practice skips trace and reflection and resumes correctly', () {

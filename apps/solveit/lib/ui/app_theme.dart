@@ -16,27 +16,27 @@ class StudyPalette extends ThemeExtension<StudyPalette> {
   });
 
   static const light = StudyPalette(
-    paper: Color(0xFFF7F4EF),
-    sheet: Color(0xFFFFFDF9),
-    ink: Color(0xFF262B2D),
-    muted: Color(0xFF5F6466),
-    line: Color(0xFFD9D3CC),
-    recess: Color(0xFFECE7DF),
-    accent: Color(0xFF914B36),
-    accentWash: Color(0xFFF2E1D6),
+    paper: Color(0xFFF7F9FC),
+    sheet: Color(0xFFFFFFFF),
+    ink: Color(0xFF10192B),
+    muted: Color(0xFF56627A),
+    line: Color(0xFFDDE3EC),
+    recess: Color(0xFFEDF1F7),
+    accent: Color(0xFF1D5BD8),
+    accentWash: Color(0xFFE3ECFD),
     onAccent: Color(0xFFFFFFFF),
   );
 
   static const dark = StudyPalette(
-    paper: Color(0xFF17191B),
-    sheet: Color(0xFF202326),
-    ink: Color(0xFFF2EEE8),
-    muted: Color(0xFFB9B2AA),
-    line: Color(0xFF49433E),
-    recess: Color(0xFF292C2F),
-    accent: Color(0xFFE3A58B),
-    accentWash: Color(0xFF45312A),
-    onAccent: Color(0xFF231814),
+    paper: Color(0xFF0F141D),
+    sheet: Color(0xFF171E2A),
+    ink: Color(0xFFEEF2F8),
+    muted: Color(0xFFA3AFC2),
+    line: Color(0xFF2C3646),
+    recess: Color(0xFF1F2836),
+    accent: Color(0xFF8AB0FF),
+    accentWash: Color(0xFF1E3157),
+    onAccent: Color(0xFF0B1730),
   );
 
   final Color paper;
@@ -99,44 +99,46 @@ extension StudyPaletteContext on BuildContext {
   }
 }
 
-const noteLabel = TextStyle(
-  fontFamily: 'monospace',
-  fontSize: 13,
-  letterSpacing: .55,
-  fontWeight: FontWeight.w600,
-);
+/// Small sentence-case label above a group of content.
+const noteLabel = TextStyle(fontSize: 14, fontWeight: FontWeight.w600);
 
 ThemeData studyTheme([Brightness brightness = Brightness.light]) {
   final colors = brightness == Brightness.light
       ? StudyPalette.light
       : StudyPalette.dark;
-  final scheme = ColorScheme.fromSeed(
-    seedColor: colors.accent,
+  final scheme =
+      ColorScheme.fromSeed(
+        seedColor: colors.accent,
+        brightness: brightness,
+      ).copyWith(
+        primary: colors.accent,
+        onPrimary: colors.onAccent,
+        primaryContainer: colors.accentWash,
+        onPrimaryContainer: colors.ink,
+        secondary: colors.accent,
+        onSecondary: colors.onAccent,
+        secondaryContainer: colors.recess,
+        onSecondaryContainer: colors.ink,
+        surface: colors.paper,
+        onSurface: colors.ink,
+        surfaceContainerLowest: colors.paper,
+        surfaceContainerLow: colors.sheet,
+        surfaceContainer: colors.sheet,
+        surfaceContainerHigh: colors.recess,
+        surfaceContainerHighest: colors.recess,
+        onSurfaceVariant: colors.muted,
+        outline: colors.muted,
+        outlineVariant: colors.line,
+      );
+  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
+  final baseTextTheme = ThemeData(
     brightness: brightness,
-  ).copyWith(
-    primary: colors.accent,
-    onPrimary: colors.onAccent,
-    primaryContainer: colors.accentWash,
-    onPrimaryContainer: colors.ink,
-    secondary: colors.accent,
-    onSecondary: colors.onAccent,
-    secondaryContainer: colors.recess,
-    onSecondaryContainer: colors.ink,
-    surface: colors.paper,
-    onSurface: colors.ink,
-    surfaceContainerLowest: colors.paper,
-    surfaceContainerLow: colors.sheet,
-    surfaceContainer: colors.sheet,
-    surfaceContainerHigh: colors.recess,
-    surfaceContainerHighest: colors.recess,
-    onSurfaceVariant: colors.muted,
-    outline: colors.muted,
-    outlineVariant: colors.line,
-  );
-  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(10));
-  final baseTextTheme = ThemeData(brightness: brightness).textTheme;
+    fontFamily: 'Roboto',
+  ).textTheme;
   return ThemeData(
     useMaterial3: true,
+    // Named so browsers use the bundled font instead of looking for one online.
+    fontFamily: 'Roboto',
     brightness: brightness,
     colorScheme: scheme,
     extensions: [colors],
@@ -144,8 +146,8 @@ ThemeData studyTheme([Brightness brightness = Brightness.light]) {
     canvasColor: colors.paper,
     textTheme: baseTextTheme
         .copyWith(
-          bodyLarge: const TextStyle(fontSize: 18, height: 1.65),
-          bodyMedium: const TextStyle(fontSize: 16, height: 1.6),
+          bodyLarge: const TextStyle(fontSize: 17, height: 1.55),
+          bodyMedium: const TextStyle(fontSize: 16, height: 1.5),
           bodySmall: const TextStyle(fontSize: 14, height: 1.5),
           labelLarge: const TextStyle(
             fontSize: 15,
@@ -187,14 +189,22 @@ ThemeData studyTheme([Brightness brightness = Brightness.light]) {
       indicatorColor: colors.accentWash,
       selectedIconTheme: IconThemeData(color: colors.accent),
       unselectedIconTheme: IconThemeData(color: colors.muted),
-      selectedLabelTextStyle: TextStyle(
-        color: colors.accent,
-        fontSize: 12,
+      selectedLabelTextStyle: TextStyle(color: colors.accent, fontSize: 12),
+      unselectedLabelTextStyle: TextStyle(color: colors.muted, fontSize: 12),
+    ),
+    cardTheme: CardThemeData(
+      color: colors.sheet,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: colors.line),
       ),
-      unselectedLabelTextStyle: TextStyle(
-        color: colors.muted,
-        fontSize: 12,
-      ),
+    ),
+    expansionTileTheme: const ExpansionTileThemeData(
+      shape: Border(),
+      collapsedShape: Border(),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
@@ -220,11 +230,7 @@ ThemeData studyTheme([Brightness brightness = Brightness.light]) {
         foregroundColor: colors.accent,
       ),
     ),
-    dividerTheme: DividerThemeData(
-      color: colors.line,
-      thickness: 1,
-      space: 1,
-    ),
+    dividerTheme: DividerThemeData(color: colors.line, thickness: 1, space: 1),
     progressIndicatorTheme: ProgressIndicatorThemeData(
       color: colors.accent,
       linearTrackColor: colors.recess,
@@ -235,13 +241,13 @@ ThemeData studyTheme([Brightness brightness = Brightness.light]) {
       labelStyle: TextStyle(color: colors.muted, fontSize: 16),
       hintStyle: TextStyle(color: colors.muted),
       contentPadding: const EdgeInsets.all(18),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: colors.line),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: colors.accent, width: 1.5),
       ),
     ),
@@ -269,82 +275,103 @@ ThemeData studyTheme([Brightness brightness = Brightness.light]) {
       labelStyle: TextStyle(color: colors.ink, fontSize: 14),
       secondaryLabelStyle: TextStyle(color: colors.ink, fontSize: 14),
     ),
-    radioTheme: RadioThemeData(fillColor: WidgetStatePropertyAll(colors.accent)),
+    radioTheme: RadioThemeData(
+      fillColor: WidgetStatePropertyAll(colors.accent),
+    ),
     checkboxTheme: CheckboxThemeData(
-      fillColor: WidgetStateProperty.resolveWith((states) =>
-          states.contains(WidgetState.selected) ? colors.accent : null),
+      fillColor: WidgetStateProperty.resolveWith(
+        (states) =>
+            states.contains(WidgetState.selected) ? colors.accent : null,
+      ),
       checkColor: WidgetStatePropertyAll(colors.onAccent),
     ),
     switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.resolveWith((states) =>
-          states.contains(WidgetState.selected) ? colors.accent : colors.muted),
+      thumbColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? colors.accent
+            : colors.muted,
+      ),
       trackColor: WidgetStatePropertyAll(colors.recess),
     ),
   );
 }
 
-class LoopLoomWordmark extends StatelessWidget {
-  const LoopLoomWordmark({super.key});
+class ReasonmintWordmark extends StatelessWidget {
+  const ReasonmintWordmark({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final colors = context.palette;
-    final style = TextStyle(
-      color: colors.ink,
-      fontSize: 21,
-      fontWeight: FontWeight.w700,
-      letterSpacing: -.8,
-    );
-    return Semantics(
-      label: 'LoopLoom',
-      child: ExcludeSemantics(
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text('L', style: style),
-            _LoopPair(accent: colors.accent),
-            Text('pL', style: style),
-            _LoopPair(accent: colors.accent),
-            Text('m', style: style),
-          ],
-        ),
+  Widget build(BuildContext context) => Semantics(
+    label: 'Reasonmint',
+    child: ExcludeSemantics(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const BrandMark(size: 28),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Text(
+              'Reasonmint',
+              maxLines: 1,
+              overflow: TextOverflow.fade,
+              softWrap: false,
+              style: TextStyle(
+                color: context.palette.ink,
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -.5,
+              ),
+            ),
+          ),
+        ],
       ),
-    );
-  }
-}
-
-class _LoopPair extends StatelessWidget {
-  const _LoopPair({required this.accent});
-  final Color accent;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 28,
-    height: 27,
-    child: CustomPaint(painter: _LoopPairPainter(accent)),
+    ),
   );
 }
 
-class _LoopPairPainter extends CustomPainter {
-  const _LoopPairPainter(this.accent);
-  final Color accent;
+/// One step up: from a starting point to the next idea. The same geometry is
+/// exported to launcher icons by scripts/generate-brand.py.
+class BrandMark extends StatelessWidget {
+  const BrandMark({super.key, required this.size});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: size,
+    child: const CustomPaint(painter: BrandMarkPainter()),
+  );
+}
+
+class BrandMarkPainter extends CustomPainter {
+  const BrandMarkPainter();
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = accent
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.6;
-    final loop = Path()
-      ..moveTo(14, 15.5)
-      ..cubicTo(10, 4.5, 1.5, 4.5, 1.5, 15.5)
-      ..cubicTo(1.5, 26.5, 10, 26.5, 14, 15.5)
-      ..cubicTo(18, 4.5, 26.5, 4.5, 26.5, 15.5)
-      ..cubicTo(26.5, 26.5, 18, 26.5, 14, 15.5);
-    canvas.drawPath(loop, paint);
+    final s = size.shortestSide;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(s * .227)),
+      Paint()..color = const Color(0xFF1D5BD8),
+    );
+    final step = Path()
+      ..moveTo(s * .24, s * .67)
+      ..lineTo(s * .47, s * .67)
+      ..lineTo(s * .47, s * .36)
+      ..lineTo(s * .68, s * .36);
+    canvas.drawPath(
+      step,
+      Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = s * .105
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+    canvas.drawCircle(
+      Offset(s * .73, s * .36),
+      s * .105,
+      Paint()..color = Colors.white,
+    );
   }
 
   @override
-  bool shouldRepaint(covariant _LoopPairPainter oldDelegate) =>
-      oldDelegate.accent != accent;
+  bool shouldRepaint(covariant BrandMarkPainter oldDelegate) => false;
 }

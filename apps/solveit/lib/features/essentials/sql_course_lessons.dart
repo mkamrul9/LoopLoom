@@ -34,31 +34,6 @@ CREATE TABLE orders (
     alternative:
         'Embedding orders inside one document can simplify a bounded single-user aggregate, but cross-user reporting and integrity need different tradeoffs.',
     pitfall: 'Do not use a mutable email address as the relationship key.',
-    traceInput: [
-      'user 7 · ada@example.com',
-      'order 41 · user_id 7',
-      'order 42 · user_id 7',
-    ],
-    trace: [
-      SqlTraceStep(
-        'Create the user',
-        'The user row receives stable key 7.',
-        [0],
-        ['users: 7'],
-      ),
-      SqlTraceStep(
-        'Link orders',
-        'Both orders store 7 in user_id.',
-        [1, 2],
-        ['orders: 41 → 7', '42 → 7'],
-      ),
-      SqlTraceStep(
-        'Read history',
-        'Looking up user 7 returns both orders.',
-        [0, 1, 2],
-        ['41', '42'],
-      ),
-    ],
     check:
         'Which table should hold user_id in a one-user-to-many-orders design?',
     answer:
@@ -94,31 +69,6 @@ CREATE TABLE products (
         'App validation gives faster feedback; database constraints are the final shared guard. Use both.',
     pitfall:
         'SQLite foreign-key enforcement must be enabled on connections that rely on it.',
-    traceInput: [
-      'id 1 · Notebook · 999 cents',
-      'id 2 · Pen · -50 cents',
-      'id 3 · duplicate SKU',
-    ],
-    trace: [
-      SqlTraceStep(
-        'Check required fields',
-        'The first row has all required values.',
-        [0],
-        ['Notebook accepted'],
-      ),
-      SqlTraceStep(
-        'Check price',
-        'The CHECK constraint rejects -50.',
-        [1],
-        ['Notebook accepted', 'Pen rejected'],
-      ),
-      SqlTraceStep(
-        'Check uniqueness',
-        'A duplicate SKU cannot enter the table.',
-        [2],
-        ['1 valid product'],
-      ),
-    ],
     check:
         'Why keep a price CHECK constraint if the UI already validates price?',
     answer:
@@ -150,31 +100,6 @@ VALUES (?, ?, ?);''',
         'For repeated imports, batch parameterized inserts inside a transaction rather than issuing unrelated writes one by one.',
     pitfall:
         'Never concatenate user text into SQL, even if it came from an internal admin form.',
-    traceInput: [
-      'SQL shape: VALUES (?, ?, ?)',
-      'name: Notebook',
-      'price: 999 · sku: NB-1',
-    ],
-    trace: [
-      SqlTraceStep(
-        'Prepare',
-        'The SQL shape is fixed before any values arrive.',
-        [0],
-        ['prepared statement'],
-      ),
-      SqlTraceStep(
-        'Bind',
-        'Values fill placeholders as data, not syntax.',
-        [1, 2],
-        ['Notebook', '999', 'NB-1'],
-      ),
-      SqlTraceStep(
-        'Validate and save',
-        'Constraints pass and one row is inserted.',
-        [0, 1, 2],
-        ['product row saved'],
-      ),
-    ],
     check:
         'What is wrong with INSERT text built using a customer-provided product name?',
     answer:
@@ -203,30 +128,6 @@ FROM products;''',
     alternative:
         'SELECT * is convenient while exploring a table, but explicit columns are better for an application contract.',
     pitfall: 'SQL results are not ordered unless ORDER BY is specified.',
-    traceInput: [
-      '1 · Notebook · 999 · private note',
-      '2 · Pen · 150 · private note',
-    ],
-    trace: [
-      SqlTraceStep(
-        'Read source',
-        'Two complete rows exist in products.',
-        [0, 1],
-        ['2 input rows'],
-      ),
-      SqlTraceStep(
-        'Project columns',
-        'Keep id, name, and price; omit private note.',
-        [0, 1],
-        ['1 · Notebook · 999', '2 · Pen · 150'],
-      ),
-      SqlTraceStep(
-        'Return result',
-        'The stored rows stay unchanged.',
-        [0, 1],
-        ['2 visible rows'],
-      ),
-    ],
     check: 'Why might SELECT * be a bad choice for a public product API?',
     answer:
         'It can expose extra fields and couples the API response to future schema changes.',
@@ -255,31 +156,6 @@ WHERE user_id = ? AND shipped_at IS NULL;''',
     alternative:
         'An app-side filter can work for tiny in-memory lists, but it still transfers and exposes all fetched rows.',
     pitfall: 'WHERE shipped_at = NULL does not select NULL values.',
-    traceInput: [
-      'order 41 · user 7 · unshipped',
-      'order 42 · user 7 · shipped',
-      'order 43 · user 8 · unshipped',
-    ],
-    trace: [
-      SqlTraceStep(
-        'Match owner',
-        'Orders 41 and 42 belong to user 7.',
-        [0, 1],
-        ['41', '42'],
-      ),
-      SqlTraceStep(
-        'Check NULL',
-        'Only 41 has no shipped_at value.',
-        [0],
-        ['41'],
-      ),
-      SqlTraceStep(
-        'Return',
-        'The result contains one pending order.',
-        [0],
-        ['order 41 · pending'],
-      ),
-    ],
     check: 'Which predicate finds rows with a missing shipped_at value?',
     answer: 'shipped_at IS NULL. Equality with NULL does not evaluate to true.',
   ),
@@ -307,27 +183,6 @@ LIMIT 20;''',
     alternative:
         'For deep or frequently changing lists, keyset pagination using the last (created_at, id) is usually steadier than a large OFFSET.',
     pitfall: 'LIMIT without ORDER BY chooses no guaranteed page order.',
-    traceInput: ['41 · 09:00', '42 · 10:00', '43 · 10:00'],
-    trace: [
-      SqlTraceStep(
-        'Read rows',
-        'Three orders are available.',
-        [0, 1, 2],
-        ['41', '42', '43'],
-      ),
-      SqlTraceStep(
-        'Sort',
-        'Time desc puts 42 and 43 first; id desc puts 43 before 42.',
-        [1, 2],
-        ['43', '42', '41'],
-      ),
-      SqlTraceStep(
-        'Limit',
-        'A page size of two returns only the first two.',
-        [1, 2],
-        ['43', '42'],
-      ),
-    ],
     check: 'Why add id after created_at in ORDER BY?',
     answer:
         'Two rows may share the same timestamp. A unique tie-breaker produces a stable order.',
@@ -357,27 +212,6 @@ FROM orders WHERE status = 'paid';''',
         'Precomputed counters can help high-traffic dashboards, but then writes must keep the counters correct.',
     pitfall:
         'SUM on zero matching rows returns NULL; COALESCE makes a numeric zero explicit.',
-    traceInput: ['41 · paid · 900', '42 · draft · 300', '43 · paid · 600'],
-    trace: [
-      SqlTraceStep(
-        'Filter paid',
-        'Ignore the draft order.',
-        [0, 2],
-        ['900', '600'],
-      ),
-      SqlTraceStep(
-        'Count',
-        'Two paid orders remain.',
-        [0, 2],
-        ['order_count = 2'],
-      ),
-      SqlTraceStep(
-        'Sum',
-        '900 + 600 = 1500 cents.',
-        [0, 2],
-        ['revenue_cents = 1500'],
-      ),
-    ],
     check: 'What does COUNT(shipped_at) do with unshipped orders?',
     answer:
         'It ignores their NULL shipped_at values; COUNT(*) counts their rows.',
@@ -408,27 +242,6 @@ HAVING COUNT(*) >= 2;''',
     alternative:
         'A nightly summary table can speed very large reports, but a live GROUP BY is simpler while data volume is moderate.',
     pitfall: 'Do not put aggregate filters such as COUNT(*) >= 2 in WHERE.',
-    traceInput: ['user 7 · paid', 'user 7 · paid', 'user 8 · paid'],
-    trace: [
-      SqlTraceStep(
-        'Group owners',
-        'Rows form user 7 and user 8 groups.',
-        [0, 1, 2],
-        ['7: 2 rows', '8: 1 row'],
-      ),
-      SqlTraceStep(
-        'Count',
-        'Each group gets a paid-order count.',
-        [0, 1, 2],
-        ['7 → 2', '8 → 1'],
-      ),
-      SqlTraceStep(
-        'Apply HAVING',
-        'Only the group with count at least two remains.',
-        [0, 1],
-        ['user 7 → 2'],
-      ),
-    ],
     check: 'Which clause filters groups after COUNT is calculated?',
     answer: 'HAVING. WHERE filters individual source rows before grouping.',
   ),
@@ -457,27 +270,6 @@ LEFT JOIN orders AS o ON o.user_id = u.id;''',
         'For one known user, separate parameterized queries can be simple. A join often reduces round trips for a list.',
     pitfall:
         'Putting o.status = ? in WHERE drops unmatched LEFT JOIN rows; put that condition in ON if those users must remain.',
-    traceInput: ['user 7 · Ada', 'user 8 · Lin', 'order 41 · user 7'],
-    trace: [
-      SqlTraceStep(
-        'Read users',
-        'Both users start on the left side.',
-        [0, 1],
-        ['Ada', 'Lin'],
-      ),
-      SqlTraceStep(
-        'Match order',
-        'Order 41 joins to user 7.',
-        [0, 2],
-        ['Ada → 41'],
-      ),
-      SqlTraceStep(
-        'Keep unmatched',
-        'LEFT JOIN preserves user 8 with NULL.',
-        [1],
-        ['Ada → 41', 'Lin → NULL'],
-      ),
-    ],
     check: 'Which join keeps users who have no orders?',
     answer:
         'LEFT JOIN from users to orders. An INNER JOIN would omit unmatched users.',
@@ -514,22 +306,6 @@ LEFT JOIN orders AS o ON o.user_id = u.id;''',
         'If identical products must appear as separate line items, use a line_item_id key instead of making (order_id, product_id) unique.',
     pitfall:
         'Do not store product IDs as a comma-separated text column in orders.',
-    traceInput: ['order 41', 'product 1 · Notebook', 'product 2 · Pen'],
-    trace: [
-      SqlTraceStep('Pick order', 'Order 41 is the parent.', [0], ['order 41']),
-      SqlTraceStep(
-        'Add first item',
-        'A link row connects 41 and product 1.',
-        [0, 1],
-        ['41 ↔ 1 · qty 2'],
-      ),
-      SqlTraceStep(
-        'Add second item',
-        'Another link row connects 41 and product 2.',
-        [0, 2],
-        ['41 ↔ 1 · qty 2', '41 ↔ 2 · qty 1'],
-      ),
-    ],
     check: 'Where should quantity live in an order-to-product relationship?',
     answer:
         'On the order_items link row, because quantity describes that particular order/product pair.',
@@ -560,27 +336,6 @@ WHERE EXISTS (
         'An INNER JOIN plus DISTINCT can produce the same user set, but EXISTS states the yes/no requirement directly.',
     pitfall:
         'A plain JOIN can duplicate a user when that user owns several orders.',
-    traceInput: ['user 7', 'user 8', 'orders: 41→7, 42→7'],
-    trace: [
-      SqlTraceStep(
-        'Check user 7',
-        'The inner query finds at least one order.',
-        [0, 2],
-        ['7 → true'],
-      ),
-      SqlTraceStep(
-        'Check user 8',
-        'The inner query finds no order.',
-        [1],
-        ['7 → true', '8 → false'],
-      ),
-      SqlTraceStep(
-        'Return buyers',
-        'User 7 appears once despite two orders.',
-        [0],
-        ['user 7'],
-      ),
-    ],
     check:
         'Why can EXISTS avoid duplicate users from a one-to-many relationship?',
     answer:
@@ -616,31 +371,6 @@ SELECT user_id, cents FROM spend WHERE cents >= 10000;''',
         'A derived table inside FROM can do the same work; choose the form that makes the steps easiest to read.',
     pitfall:
         'A CTE is a query structure, not automatically a persisted or faster table.',
-    traceInput: [
-      'user 7 · paid 6000',
-      'user 7 · paid 5000',
-      'user 8 · paid 3000',
-    ],
-    trace: [
-      SqlTraceStep(
-        'Aggregate',
-        'The spend CTE groups paid orders by user.',
-        [0, 1, 2],
-        ['7 → 11000', '8 → 3000'],
-      ),
-      SqlTraceStep(
-        'Apply threshold',
-        'Only user 7 reaches 10000.',
-        [0, 1],
-        ['7 → 11000'],
-      ),
-      SqlTraceStep(
-        'Return',
-        'The outer SELECT returns the qualifying result.',
-        [0, 1],
-        ['user 7'],
-      ),
-    ],
     check: 'Does naming a CTE automatically store it permanently?',
     answer:
         'No. A CTE is scoped to its statement; it does not create a persistent table.',
@@ -671,31 +401,6 @@ FROM orders;''',
         'A correlated subquery can sometimes compute similar rankings, but a window function is usually clearer for per-row analytics.',
     pitfall:
         'ROW_NUMBER ties are arbitrary unless ORDER BY includes a deterministic tie-breaker.',
-    traceInput: [
-      '7 · order 41 · older',
-      '7 · order 42 · newer',
-      '8 · order 43',
-    ],
-    trace: [
-      SqlTraceStep(
-        'Partition',
-        'Orders are grouped by user without losing rows.',
-        [0, 1, 2],
-        ['user 7: 41,42', 'user 8: 43'],
-      ),
-      SqlTraceStep(
-        'Order within user',
-        '42 precedes 41 for user 7.',
-        [0, 1],
-        ['7: 42,41', '8: 43'],
-      ),
-      SqlTraceStep(
-        'Number rows',
-        'Every order remains and receives its rank.',
-        [0, 1, 2],
-        ['42 → 1', '41 → 2', '43 → 1'],
-      ),
-    ],
     check:
         'What is the difference between GROUP BY and ROW_NUMBER over a partition?',
     answer:
@@ -727,27 +432,6 @@ if (changed.rowCount !== 1) throw new Error('Order not eligible');''',
         'A soft-delete flag preserves records for audit or recovery; a hard DELETE is appropriate when data must truly be removed.',
     pitfall:
         'Always inspect the WHERE condition; an UPDATE or DELETE without it can affect every row.',
-    traceInput: ['41 · paid', '42 · draft', '43 · shipped'],
-    trace: [
-      SqlTraceStep(
-        'Find by id',
-        'Only order 41 has the requested ID.',
-        [0],
-        ['41'],
-      ),
-      SqlTraceStep(
-        'Check state',
-        'The paid precondition passes.',
-        [0],
-        ['41 eligible'],
-      ),
-      SqlTraceStep(
-        'Update',
-        'One row changes; others are untouched.',
-        [0],
-        ['41 → shipped'],
-      ),
-    ],
     check: 'What does affected-row count zero mean for this guarded UPDATE?',
     answer:
         'No row matched both the ID and paid precondition. The order may not exist or may be in another state.',
@@ -781,27 +465,6 @@ COMMIT;''',
         'A saga coordinates changes across separate services, but a single database transaction is simpler when all rows share one database.',
     pitfall:
         'BEGIN ... COMMIT does not nest in SQLite; use SAVEPOINT for nested units. Keep transactions short.',
-    traceInput: ['insert order 41', 'insert line item', 'commit or rollback'],
-    trace: [
-      SqlTraceStep(
-        'Begin',
-        'The writes are grouped into one transaction.',
-        [0],
-        ['transaction open'],
-      ),
-      SqlTraceStep(
-        'Write both',
-        'Order and item exist inside the transaction.',
-        [0, 1],
-        ['order 41', 'item for 41'],
-      ),
-      SqlTraceStep(
-        'Commit',
-        'Both become durable together. An error would roll both back.',
-        [2],
-        ['order + item saved'],
-      ),
-    ],
     check: 'What should happen if item insertion fails after order insertion?',
     answer:
         'Roll back the transaction so the order is not left without its item.',
@@ -832,31 +495,6 @@ ON CONFLICT(sku) DO UPDATE SET
     alternative:
         'SELECT-then-INSERT/UPDATE is easy to read but needs care under concurrent writers; UPSERT expresses the conflict atomically.',
     pitfall: 'The conflict target must match an actual uniqueness rule.',
-    traceInput: [
-      'existing SKU NB-1 · 999',
-      'incoming NB-1 · 1099',
-      'incoming PEN-1 · 150',
-    ],
-    trace: [
-      SqlTraceStep(
-        'Find conflict',
-        'NB-1 already exists under the UNIQUE SKU rule.',
-        [0, 1],
-        ['NB-1: conflict'],
-      ),
-      SqlTraceStep(
-        'Update',
-        'The existing NB-1 price becomes 1099.',
-        [1],
-        ['NB-1 → 1099'],
-      ),
-      SqlTraceStep(
-        'Insert new',
-        'PEN-1 has no conflict and gets a new row.',
-        [2],
-        ['NB-1 → 1099', 'PEN-1 → 150'],
-      ),
-    ],
     check:
         'What database rule lets ON CONFLICT(sku) identify one existing product?',
     answer: 'A UNIQUE constraint or unique index on sku.',
@@ -890,27 +528,6 @@ WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 20;''',
         'A table scan is fine for tiny tables. An index costs storage and slows writes; add one for a measured workload.',
     pitfall:
         'Do not treat a specific EXPLAIN text string as a stable API; compare query behavior and shape instead.',
-    traceInput: ['order 41 · user 7', 'order 42 · user 8', 'order 43 · user 7'],
-    trace: [
-      SqlTraceStep(
-        'Without index',
-        'A scan checks rows for user 7.',
-        [0, 1, 2],
-        ['41', '43'],
-      ),
-      SqlTraceStep(
-        'Build index',
-        'Entries are organized by user and recent order keys.',
-        [0, 2],
-        ['user 7 → 43,41', 'user 8 → 42'],
-      ),
-      SqlTraceStep(
-        'Lookup',
-        'A selective search reaches user 7’s entries directly.',
-        [0, 2],
-        ['43', '41'],
-      ),
-    ],
     check: 'Why not index every column?',
     answer:
         'Indexes use storage and must be maintained on writes; add those that help measured access patterns.',
@@ -942,31 +559,6 @@ WHERE oi.order_id = ?;''',
         'A denormalized snapshot can improve read speed or protect historical wording, but define exactly which fields are snapshots.',
     pitfall:
         'Over-normalization can add needless joins; denormalization without a clear source of truth creates inconsistencies.',
-    traceInput: [
-      'product 1 · now 1199 cents',
-      'order 41 item · paid 999 cents',
-      'receipt for order 41',
-    ],
-    trace: [
-      SqlTraceStep(
-        'Read catalog',
-        'Current price is 1199.',
-        [0],
-        ['product: 1199'],
-      ),
-      SqlTraceStep(
-        'Read line item',
-        'The order item saved price 999 at checkout.',
-        [1],
-        ['paid: 999'],
-      ),
-      SqlTraceStep(
-        'Build receipt',
-        'Use the historical price for this order.',
-        [1, 2],
-        ['Notebook · 999 cents'],
-      ),
-    ],
     check:
         'Why store unit_price_cents on order_items as well as current price on products?',
     answer:
@@ -999,31 +591,6 @@ await db.exec('PRAGMA user_version = 2');''',
         'For complex SQLite table changes, create a replacement table, copy validated data, swap tables, and preserve indexes/triggers in a transaction.',
     pitfall:
         'Never rerun a non-idempotent migration on every app launch; back up and test migration paths.',
-    traceInput: [
-      'v1 products table',
-      'add is_active default 1',
-      'v2 products table',
-    ],
-    trace: [
-      SqlTraceStep(
-        'Detect v1',
-        'The upgrade runner sees schema version 1.',
-        [0],
-        ['version 1'],
-      ),
-      SqlTraceStep(
-        'Apply change',
-        'The new column is added with a default for existing rows.',
-        [1],
-        ['is_active = 1'],
-      ),
-      SqlTraceStep(
-        'Record v2',
-        'The runner records the completed version.',
-        [2],
-        ['version 2'],
-      ),
-    ],
     check:
         'Why is editing a CREATE TABLE statement insufficient for existing users?',
     answer:
@@ -1056,31 +623,6 @@ if (!order) throw new NotFoundError();''',
         'A server database with row-level security can add another enforcement layer; SQLite itself has no built-in per-user role system.',
     pitfall:
         'Do not accept user_id from the request body as proof of ownership.',
-    traceInput: [
-      'signed-in user 7',
-      'order 41 · owner 7',
-      'order 42 · owner 8',
-    ],
-    trace: [
-      SqlTraceStep(
-        'Authenticate',
-        'Server obtains trusted user ID 7.',
-        [0],
-        ['caller: 7'],
-      ),
-      SqlTraceStep(
-        'Bind predicate',
-        'Both order ID and owner must match.',
-        [0, 1],
-        ['41 allowed'],
-      ),
-      SqlTraceStep(
-        'Reject mismatch',
-        'Order 42 is not returned to user 7.',
-        [2],
-        ['42 hidden'],
-      ),
-    ],
     check: 'Why is WHERE id = ? alone not enough for a user-owned order API?',
     answer:
         'A guessed ID could retrieve another user’s order. Include the trusted owner ID in the predicate and enforce authorization.',
@@ -1121,31 +663,6 @@ COMMIT;''',
         'For multiple products, check and update each within the same transaction. A distributed checkout across services needs a separate coordination design.',
     pitfall:
         'Do not trust client-sent total_cents without recomputing it from server-side prices and quantities.',
-    traceInput: [
-      'stock 3 · request 2',
-      'order + item writes',
-      'commit / rollback',
-    ],
-    trace: [
-      SqlTraceStep(
-        'Reserve stock',
-        '3 >= 2, so the guarded update changes stock to 1.',
-        [0],
-        ['stock: 1'],
-      ),
-      SqlTraceStep(
-        'Create order',
-        'Order and item capture the validated quantity and price.',
-        [1],
-        ['order 41', 'item qty 2'],
-      ),
-      SqlTraceStep(
-        'Commit',
-        'All three changes become durable together.',
-        [0, 1, 2],
-        ['stock 1', 'order 41 saved'],
-      ),
-    ],
     check: 'What must happen if the guarded stock UPDATE changes zero rows?',
     answer:
         'Abort and roll back; stock was unavailable or the product did not exist, so no order should be committed.',

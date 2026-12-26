@@ -31,7 +31,7 @@ final essentialsCourses = <EssentialsCourse>[
     id: 'sql',
     title: 'Databases & SQL',
     summary: 'Model, query, and change data reliably.',
-    detail: '21 SQLite lessons · shop data model · visual traces',
+    detail: '21 SQLite lessons · shop data model · animated',
     units: sqlCourseUnits,
     lessons: [
       for (final lesson in sqlLessons)
@@ -42,7 +42,7 @@ final essentialsCourses = <EssentialsCourse>[
     id: 'backend',
     title: 'Backend Engineering',
     summary: 'Build APIs and services people can trust.',
-    detail: '16 TypeScript lessons · shop API · request walkthroughs',
+    detail: '16 TypeScript lessons · shop API · animated',
     units: backendUnits,
     lessons: [
       for (final lesson in backendLessons)
@@ -53,7 +53,8 @@ final essentialsCourses = <EssentialsCourse>[
     id: 'frontend',
     title: 'Frontend Engineering',
     summary: 'Build accessible, responsive browser experiences.',
-    detail: '16 HTML, CSS, JavaScript & TypeScript lessons · shop UI',
+    detail:
+        '16 HTML, CSS, JavaScript & TypeScript lessons · shop UI · animated',
     units: frontendUnits,
     lessons: [
       for (final lesson in frontendLessons)

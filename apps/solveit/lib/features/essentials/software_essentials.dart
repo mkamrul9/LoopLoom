@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../features/coaching/session_controller.dart';
-import '../../ui/looploom_theme.dart';
+import '../../ui/app_theme.dart';
 import '../../ui/readable_surface.dart';
 import 'essentials_catalog.dart';
 
@@ -13,11 +13,13 @@ class SoftwareEssentials extends StatelessWidget {
     required this.store,
     required this.onOpenCourse,
     required this.onOpenLesson,
+    required this.onOpenLab,
   });
 
   final PracticeStore store;
   final ValueChanged<EssentialsCourse> onOpenCourse;
   final OpenEssentialsLesson onOpenLesson;
+  final VoidCallback onOpenLab;
 
   @override
   Widget build(BuildContext context) {
@@ -25,32 +27,36 @@ class SoftwareEssentials extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('SOFTWARE ESSENTIALS', style: noteLabel),
-        const SizedBox(height: 12),
-        const Text(
-          'Build real software.',
-          style: TextStyle(fontSize: 32, fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Learn how data, APIs, and browser interfaces fit together. Choose a course and work at your own pace.',
-          style: TextStyle(
-            fontSize: 16,
-            height: 1.5,
-            color: context.palette.muted,
-          ),
-        ),
-        const SizedBox(height: 22),
         for (final course in essentialsCourses) ...[
           _courseCard(context, course, completed),
           const SizedBox(height: 14),
         ],
-        Text(
-          'Each lesson has a concept, code, a controllable illustrated trace, a real application use, and a short check. Traces do not execute code.',
-          style: TextStyle(
-            fontSize: 14,
-            height: 1.5,
-            color: context.palette.muted,
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Project', style: noteLabel),
+                const SizedBox(height: 9),
+                const Text(
+                  'Build a small shop',
+                  style: TextStyle(fontSize: 23, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 7),
+                const Text(
+                  'Nine short decisions that connect the database, the API and the page.',
+                  style: TextStyle(fontSize: 16, height: 1.5),
+                ),
+                const SizedBox(height: 14),
+                OutlinedButton.icon(
+                  key: const Key('open-shop-lab'),
+                  onPressed: onOpenLab,
+                  icon: const Icon(Icons.construction_outlined),
+                  label: const Text('Open project lab'),
+                ),
+              ],
+            ),
           ),
         ),
       ],
@@ -208,7 +214,7 @@ class EssentialsCourseScreen extends StatelessWidget {
                   for (final unit in course.units) ...[
                     Padding(
                       padding: const EdgeInsets.only(top: 25, bottom: 9),
-                      child: Text(unit.toUpperCase(), style: noteLabel),
+                      child: Text(unit, style: noteLabel),
                     ),
                     for (final lesson in course.lessons.where(
                       (item) => item.unit == unit,

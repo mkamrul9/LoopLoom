@@ -33,27 +33,6 @@ const products = await response.json();''',
         'A server-rendered page can send HTML instead of JSON. The same request and response boundary still applies.',
     pitfall:
         'A successful TCP connection does not mean the application returned a successful HTTP response.',
-    traceInput: ['GET /api/products', 'route: products', 'data: two products'],
-    trace: [
-      EngineeringTraceStep(
-        'Receive',
-        'The server reads the method and URL.',
-        [0],
-        ['request received'],
-      ),
-      EngineeringTraceStep(
-        'Handle',
-        'The products route reads catalog data.',
-        [1, 2],
-        ['two rows loaded'],
-      ),
-      EngineeringTraceStep(
-        'Respond',
-        'The handler sends JSON and a success status.',
-        [0, 1, 2],
-        ['200 · product array'],
-      ),
-    ],
     check:
         'Where should a product read failure be diagnosed: before routing, in the handler, or in rendering?',
     answer:
@@ -92,27 +71,6 @@ if (response.status === 201) openOrder(await response.json());''',
         'A command endpoint can use POST even if it does not create a conventional resource; document its response carefully.',
     pitfall:
         'Do not return 200 for every outcome and hide validation or authorization failures inside the JSON body.',
-    traceInput: ['POST /api/orders', 'valid cart', 'new order #41'],
-    trace: [
-      EngineeringTraceStep(
-        'Intent',
-        'POST signals creation or processing.',
-        [0],
-        ['create requested'],
-      ),
-      EngineeringTraceStep(
-        'Process',
-        'The server validates and stores the order.',
-        [1, 2],
-        ['order #41 stored'],
-      ),
-      EngineeringTraceStep(
-        'Result',
-        '201 and Location describe the created resource.',
-        [0, 2],
-        ['201 · /api/orders/41'],
-      ),
-    ],
     check: 'Should a malformed cart return 201, 400, or 500?',
     answer:
         'Use a 4xx client error such as 400 for malformed input. 201 means creation succeeded; 500 is for an unexpected server failure.',
@@ -148,27 +106,6 @@ const product = await products.findById(id);''',
         'A router library handles matching and parameter extraction; validation and authorization still belong to your application.',
     pitfall:
         'A well-formed ID is not proof that the requested resource exists or belongs to the caller.',
-    traceInput: ['/api/products/12', 'path ID: 12', 'product row: 12'],
-    trace: [
-      EngineeringTraceStep(
-        'Match',
-        'The path matches the product-detail route.',
-        [0],
-        ['route selected'],
-      ),
-      EngineeringTraceStep(
-        'Parse',
-        'The ID becomes a safe positive integer.',
-        [1],
-        ['id = 12'],
-      ),
-      EngineeringTraceStep(
-        'Load',
-        'The repository reads product 12.',
-        [2],
-        ['product detail'],
-      ),
-    ],
     check:
         'What is the difference between a route parameter and an ownership check?',
     answer:
@@ -205,27 +142,6 @@ const quantity = parseQuantity(body.quantity);''',
         'A schema-validation library can express the same contract declaratively and generate reusable error details.',
     pitfall:
         'Rejecting apostrophes is not SQL injection protection; parameterize queries separately.',
-    traceInput: ['quantity: 2', 'quantity: 0', 'quantity: "2"'],
-    trace: [
-      EngineeringTraceStep(
-        'Check type',
-        'Only numeric values pass the type gate.',
-        [0, 1],
-        ['string rejected'],
-      ),
-      EngineeringTraceStep(
-        'Check range',
-        'Quantity zero is outside 1–99.',
-        [1],
-        ['zero rejected'],
-      ),
-      EngineeringTraceStep(
-        'Accept',
-        'Only the safe integer 2 remains.',
-        [0],
-        ['quantity = 2'],
-      ),
-    ],
     check: 'Why validate a cart quantity on both the browser and the server?',
     answer:
         'The browser gives immediate feedback. The server enforces the rule because clients can be changed or bypassed.',
@@ -262,31 +178,6 @@ interface ProductStore {
         'For a tiny app, a few well-named query functions can be enough; avoid layers with no distinct responsibility.',
     pitfall:
         'Do not hide every business decision inside a generic save() method.',
-    traceInput: [
-      'GET product 12',
-      'ProductStore.findById(12)',
-      'database row 12',
-    ],
-    trace: [
-      EngineeringTraceStep(
-        'Handler',
-        'The handler asks for product 12.',
-        [0],
-        ['request intent'],
-      ),
-      EngineeringTraceStep(
-        'Boundary',
-        'The store owns the lookup details.',
-        [1],
-        ['typed product or null'],
-      ),
-      EngineeringTraceStep(
-        'Response',
-        'The handler chooses 200 or 404.',
-        [2],
-        ['200 · product'],
-      ),
-    ],
     check: 'Should a repository decide which HTTP status to return?',
     answer:
         'Usually no. The repository returns data or a domain result; the HTTP handler maps that result to a response.',
@@ -314,7 +205,8 @@ interface ProductStore {
     result: 'Both stock and order changes commit, or neither does.',
     application:
         'The shop checkout service makes stock reservation and order creation one database operation.',
-    appCode: '''const result = await createOrder(db, userId, productId, quantity);
+    appCode:
+        '''const result = await createOrder(db, userId, productId, quantity);
 if (result.kind === 'out_of_stock') {
   return Response.json({ error: 'Out of stock' }, { status: 409 });
 }
@@ -323,27 +215,6 @@ return Response.json(result.order, { status: 201 });''',
         'Across independent services, a single database transaction is unavailable; use a workflow with compensating actions and explicit failure handling.',
     pitfall:
         'A transaction does not by itself make an external payment call reversible.',
-    traceInput: ['stock: 3', 'buy: 2', 'order insert'],
-    trace: [
-      EngineeringTraceStep(
-        'Begin',
-        'The operation starts with stock 3.',
-        [0],
-        ['transaction open'],
-      ),
-      EngineeringTraceStep(
-        'Guard',
-        'The stock update checks that 3 is at least 2.',
-        [0, 1],
-        ['stock becomes 1'],
-      ),
-      EngineeringTraceStep(
-        'Commit',
-        'The order insert succeeds, so both writes commit.',
-        [2],
-        ['stock 1 · order created'],
-      ),
-    ],
     check:
         'What should happen if the order insert fails after stock is reduced?',
     answer: 'The transaction should roll back the stock update as well.',
@@ -380,27 +251,6 @@ const orders = await orderStore.forUser(user.id);''',
     alternative:
         'A verified bearer token can carry identity instead of a cookie session, but token validation and lifecycle still matter.',
     pitfall: 'Authentication alone does not authorize access to every order.',
-    traceInput: ['session cookie', 'session store', 'user 7'],
-    trace: [
-      EngineeringTraceStep(
-        'Read',
-        'The server reads a session credential.',
-        [0],
-        ['credential present'],
-      ),
-      EngineeringTraceStep(
-        'Verify',
-        'The session store checks it and expiry.',
-        [1],
-        ['valid session'],
-      ),
-      EngineeringTraceStep(
-        'Identify',
-        'The trusted identity is user 7.',
-        [2],
-        ['current user: 7'],
-      ),
-    ],
     check:
         'Why should an order API not accept user_id in the request body as identity?',
     answer:
@@ -433,27 +283,6 @@ if (!order) return Response.json(
     alternative:
         'A policy layer can centralize complex roles and permissions, while resource-specific rules remain testable.',
     pitfall: 'Hiding a button in the frontend is not authorization.',
-    traceInput: ['user 7', 'order 41 · owner 7', 'order 42 · owner 8'],
-    trace: [
-      EngineeringTraceStep(
-        'Identify',
-        'The session resolves to user 7.',
-        [0],
-        ['caller = 7'],
-      ),
-      EngineeringTraceStep(
-        'Filter',
-        'Order 41 matches the caller; order 42 does not.',
-        [1, 2],
-        ['41 allowed · 42 excluded'],
-      ),
-      EngineeringTraceStep(
-        'Return',
-        'Only the allowed order is returned.',
-        [0, 1],
-        ['200 · order 41'],
-      ),
-    ],
     check:
         'If a user guesses a real order ID, is authentication enough to return it?',
     answer:
@@ -491,27 +320,6 @@ if (result.kind === 'created') {
         'Problem Details for HTTP APIs is a standard structured error format when interoperable clients need richer details.',
     pitfall:
         'Do not include stack traces, SQL text, or secrets in a public error body.',
-    traceInput: ['invalid quantity', 'out of stock', 'unexpected DB fault'],
-    trace: [
-      EngineeringTraceStep(
-        'Classify',
-        'The handler distinguishes known from unexpected failures.',
-        [0, 1, 2],
-        ['three failure kinds'],
-      ),
-      EngineeringTraceStep(
-        'Map',
-        'Known client/business failures get stable codes.',
-        [0, 1],
-        ['400 · 409'],
-      ),
-      EngineeringTraceStep(
-        'Protect',
-        'The unexpected failure gets a generic public response.',
-        [2],
-        ['500 · INTERNAL_ERROR'],
-      ),
-    ],
     check:
         'Should a database stack trace be returned to a shopper after checkout fails?',
     answer:
@@ -547,31 +355,6 @@ await fetch('/api/orders', {
         'A naturally idempotent PUT to a client-chosen resource URL can avoid a separate key for some operations.',
     pitfall:
         'Checking then inserting without a unique constraint or atomic transaction can still race.',
-    traceInput: [
-      'key abc · first request',
-      'order #41 committed',
-      'key abc · retry',
-    ],
-    trace: [
-      EngineeringTraceStep(
-        'First request',
-        'No stored result exists yet.',
-        [0],
-        ['process checkout'],
-      ),
-      EngineeringTraceStep(
-        'Commit',
-        'Store order and idempotency result together.',
-        [1],
-        ['order #41'],
-      ),
-      EngineeringTraceStep(
-        'Retry',
-        'The same key returns the stored result.',
-        [2],
-        ['order #41 again; no new order'],
-      ),
-    ],
     check:
         'Why is a unique idempotency key helpful even when the button is disabled after one tap?',
     answer:
@@ -608,27 +391,6 @@ return Response.json(
         'For short, essential work, keep it in the request. If the order and job must be atomic, save an outbox record in the same database transaction and publish it later.',
     pitfall:
         'A queue can deliver more than once, and enqueue can fail after the order is saved. Handle both duplicate delivery and a missing job.',
-    traceInput: ['order saved', 'receipt job queued', 'worker sends email'],
-    trace: [
-      EngineeringTraceStep(
-        'Commit order',
-        'The durable business state is saved first.',
-        [0],
-        ['order #41'],
-      ),
-      EngineeringTraceStep(
-        'Queue',
-        'A receipt job is recorded for later work.',
-        [1],
-        ['201 · receipt pending'],
-      ),
-      EngineeringTraceStep(
-        'Process',
-        'The worker sends and marks the receipt.',
-        [2],
-        ['receipt sent'],
-      ),
-    ],
     check:
         'Can a background worker assume it will receive each job exactly once?',
     answer:
@@ -664,27 +426,6 @@ await cache.delete('catalog:' + categoryId);''',
         'HTTP cache headers or a CDN may be enough for public read-only resources, without an application cache.',
     pitfall:
         'A cache key that omits user identity can leak private results between users.',
-    traceInput: ['catalog request A', 'cache entry · 60s', 'catalog request B'],
-    trace: [
-      EngineeringTraceStep(
-        'Miss',
-        'The first read has no entry.',
-        [0],
-        ['read database'],
-      ),
-      EngineeringTraceStep(
-        'Store',
-        'The result is cached briefly.',
-        [1],
-        ['catalog cached'],
-      ),
-      EngineeringTraceStep(
-        'Hit',
-        'The next matching read reuses the entry.',
-        [2],
-        ['serve cached catalog'],
-      ),
-    ],
     check: 'What must a cache key include for a user-specific order list?',
     answer:
         'At least the verified user identity and every filter or page parameter that changes the result; shared caching may be inappropriate.',
@@ -721,27 +462,6 @@ return Response.json({
     alternative:
         'Offset pagination is simple for small stable data sets; cursor pagination behaves better under frequent inserts and deep scrolling.',
     pitfall: 'Without a deterministic ORDER BY, page boundaries are unstable.',
-    traceInput: ['IDs 1–20', 'IDs 21–40', 'ID 41 extra'],
-    trace: [
-      EngineeringTraceStep(
-        'Read',
-        'Ask for one more than the page size.',
-        [0, 1, 2],
-        ['21 rows read'],
-      ),
-      EngineeringTraceStep(
-        'Trim',
-        'Return only the requested page.',
-        [0, 1],
-        ['20 items'],
-      ),
-      EngineeringTraceStep(
-        'Cursor',
-        'The extra row proves another page exists.',
-        [2],
-        ['nextCursor = 20'],
-      ),
-    ],
     check: 'Why read limit + 1 rows?',
     answer:
         'The extra row reveals whether another page exists without returning it in the current page.',
@@ -778,27 +498,6 @@ test('quantity rejects zero', () => {
         'Contract tests between separately deployed clients and services can catch incompatible changes that unit tests miss.',
     pitfall:
         'Mocks that return exactly what the handler expects can hide broken SQL, serialization, or transaction behavior.',
-    traceInput: ['valid quantity', 'zero quantity', 'foreign order'],
-    trace: [
-      EngineeringTraceStep(
-        'Arrange',
-        'Prepare controlled inputs and state.',
-        [0, 1, 2],
-        ['fixtures ready'],
-      ),
-      EngineeringTraceStep(
-        'Act',
-        'Call the rule or API.',
-        [0, 1, 2],
-        ['responses captured'],
-      ),
-      EngineeringTraceStep(
-        'Assert',
-        'Check status, body, and side effects.',
-        [0, 1, 2],
-        ['success · 400 · 404'],
-      ),
-    ],
     check: 'Which test best detects a missing ownership check?',
     answer:
         'An API test using a signed-in user who requests a different user’s real order.',
@@ -837,27 +536,6 @@ try {
         'A managed telemetry SDK can collect traces and metrics, but you still choose useful events and data boundaries.',
     pitfall:
         'Do not log session cookies, raw tokens, card data, or whole request bodies by default.',
-    traceInput: ['request id r1', 'database timeout', '500 response'],
-    trace: [
-      EngineeringTraceStep(
-        'Correlate',
-        'Assign a request ID at entry.',
-        [0],
-        ['r1'],
-      ),
-      EngineeringTraceStep(
-        'Record',
-        'Log the failure and safe context privately.',
-        [1],
-        ['timeout · r1'],
-      ),
-      EngineeringTraceStep(
-        'Respond',
-        'Return a safe error with the same ID.',
-        [2],
-        ['500 · r1'],
-      ),
-    ],
     check:
         'What is safer to put in a public error: a stack trace or a request ID?',
     answer:
@@ -895,27 +573,6 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
         'A managed platform may perform rollout and health checks for you, but application readiness and schema compatibility still need design.',
     pitfall:
         'Never commit production secrets into source control or assume one successful health request proves every feature works.',
-    traceInput: ['new build', 'schema + config check', 'traffic switch'],
-    trace: [
-      EngineeringTraceStep(
-        'Prepare',
-        'Build and validate required configuration.',
-        [0],
-        ['artifact ready'],
-      ),
-      EngineeringTraceStep(
-        'Ready',
-        'Check database and compatible schema.',
-        [1],
-        ['ready = true'],
-      ),
-      EngineeringTraceStep(
-        'Release',
-        'Send traffic and observe errors.',
-        [2],
-        ['service live'],
-      ),
-    ],
     check:
         'Why should a service check its configuration before accepting requests?',
     answer:

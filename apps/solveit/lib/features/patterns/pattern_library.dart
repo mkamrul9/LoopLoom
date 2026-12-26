@@ -1,13 +1,12 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../domain/lesson.dart';
-import '../../ui/looploom_theme.dart';
+import '../../ui/app_theme.dart';
+import 'dry_run.dart';
+import 'pattern_dry_runs.dart';
 
 part 'pattern_lessons_extra.dart';
-part 'pattern_diagram.dart';
 part 'pattern_templates.dart';
 
 /// The learning library defines its own coverage; problem roadmaps can link to
@@ -33,40 +32,9 @@ const patternLearningFamilies = <String>[
   'Math & geometry',
 ];
 
-enum PatternVisual {
-  sequence,
-  links,
-  stack,
-  tree,
-  trie,
-  branches,
-  heap,
-  graph,
-  grid,
-  intervals,
-  bits,
-  numberLine,
-}
-
-class PatternFrame {
-  const PatternFrame(
-    this.title,
-    this.note,
-    this.active, {
-    this.state = '',
-    this.display = const [],
-  });
-  final String title;
-  final String note;
-  final List<int> active;
-  final String state;
-  final List<String> display;
-}
-
 class PatternLesson {
   const PatternLesson({
     required this.category,
-    required this.visual,
     required this.title,
     required this.cue,
     required this.concept,
@@ -76,8 +44,7 @@ class PatternLesson {
     required this.watchFor,
     required this.example,
     this.problemSlug,
-    required this.tokens,
-    required this.frames,
+    required this.dryRun,
     required this.code,
   });
 
@@ -91,16 +58,15 @@ class PatternLesson {
       watchFor,
       example;
   final String? problemSlug;
-  final PatternVisual visual;
-  final List<String> tokens;
-  final List<PatternFrame> frames;
+
+  /// Runs the example and records it as an animation.
+  final DryRun Function() dryRun;
   final Map<CodeLanguage, String> code;
 }
 
 const patternLessons = <PatternLesson>[
   PatternLesson(
     category: 'Arrays & hashing',
-    visual: PatternVisual.sequence,
     title: 'Hash map lookup',
     cue: 'Remember what you have already seen.',
     concept:
@@ -113,29 +79,9 @@ const patternLessons = <PatternLesson>[
         'A backend can deduplicate incoming event IDs or find a cached user record by ID without rescanning a list.',
     watchFor:
         'Check the map before inserting the current value when an element must not pair with itself.',
-    example: 'Find two values that add to 9 in [2, 7, 11, 15].',
+    example: 'Find two values that add to 9 in [3, 8, 2, 7].',
     problemSlug: 'two-sum',
-    tokens: ['2', '7', '11', '15'],
-    frames: [
-      PatternFrame(
-        'Start at 2',
-        'Need 7. The map is empty, so save 2 at index 0.',
-        [0],
-        state: 'seen: {2 → 0} · need: 7',
-      ),
-      PatternFrame(
-        'Move to 7',
-        'Need 2. The map already has 2 at index 0.',
-        [0, 1],
-        state: 'seen: {2 → 0} · need: 2 · found',
-      ),
-      PatternFrame(
-        'Return the pair',
-        'Indices 0 and 1 give 2 + 7 = 9.',
-        [0, 1],
-        state: 'answer: [0, 1]',
-      ),
-    ],
+    dryRun: hashMapRun,
     code: {
       CodeLanguage.python:
           'def two_sum(nums, target):\n    seen = {}\n    for i, value in enumerate(nums):\n        need = target - value\n        if need in seen:\n            return [seen[need], i]\n        seen[value] = i\n    return []',
@@ -149,7 +95,6 @@ const patternLessons = <PatternLesson>[
   ),
   PatternLesson(
     category: 'Two pointers',
-    visual: PatternVisual.sequence,
     title: 'Two pointers',
     cue: 'Move the boundary that can improve the answer.',
     concept:
@@ -164,33 +109,7 @@ const patternLessons = <PatternLesson>[
         'Use left < right when the same element cannot be used twice. Explain why a pointer move cannot skip the answer.',
     example: 'Find a pair summing to 11 in sorted [1, 3, 4, 7, 9].',
     problemSlug: 'two-sum-ii-input-array-is-sorted',
-    tokens: ['1', '3', '4', '7', '9'],
-    frames: [
-      PatternFrame(
-        'Start at both ends',
-        '1 + 9 = 10. Too small: move the left pointer right.',
-        [0, 4],
-        state: 'left = 0 · right = 4 · sum = 10',
-      ),
-      PatternFrame(
-        'Compare again',
-        '3 + 9 = 12. Too large: move the right pointer left.',
-        [1, 4],
-        state: 'left = 1 · right = 4 · sum = 12',
-      ),
-      PatternFrame(
-        'Narrow the range',
-        '3 + 7 = 10. Move left again.',
-        [1, 3],
-        state: 'left = 1 · right = 3 · sum = 10',
-      ),
-      PatternFrame(
-        'Match',
-        '4 + 7 = 11. Return this pair.',
-        [2, 3],
-        state: 'left = 2 · right = 3 · sum = 11',
-      ),
-    ],
+    dryRun: twoPointersRun,
     code: {
       CodeLanguage.python:
           'def sorted_pair(nums, target):\n    left, right = 0, len(nums) - 1\n    while left < right:\n        total = nums[left] + nums[right]\n        if total == target: return [left, right]\n        if total < target: left += 1\n        else: right -= 1\n    return []',
@@ -204,7 +123,6 @@ const patternLessons = <PatternLesson>[
   ),
   PatternLesson(
     category: 'Sliding window',
-    visual: PatternVisual.sequence,
     title: 'Sliding window',
     cue: 'Update a range instead of rebuilding it.',
     concept:
@@ -220,33 +138,7 @@ const patternLessons = <PatternLesson>[
     example:
         'Find the maximum average of any 3 adjacent values in [2, 1, 5, 1, 3, 2].',
     problemSlug: 'maximum-average-subarray-i',
-    tokens: ['2', '1', '5', '1', '3', '2'],
-    frames: [
-      PatternFrame(
-        'First window',
-        '2 + 1 + 5 = 8. Best is 8.',
-        [0, 1, 2],
-        state: 'window sum = 8 · best = 8',
-      ),
-      PatternFrame(
-        'Slide right',
-        'Remove 2, add 1: sum is 7. Best stays 8.',
-        [1, 2, 3],
-        state: 'window sum = 7 · best = 8',
-      ),
-      PatternFrame(
-        'Slide again',
-        'Remove 1, add 3: sum is 9. Best becomes 9.',
-        [2, 3, 4],
-        state: 'window sum = 9 · best = 9',
-      ),
-      PatternFrame(
-        'Last window',
-        'Remove 5, add 2: sum is 6. Best sum 9 gives average 9 / 3 = 3.',
-        [3, 4, 5],
-        state: 'window sum = 6 · best average = 3',
-      ),
-    ],
+    dryRun: slidingWindowRun,
     code: {
       CodeLanguage.python:
           'def max_average(nums, k):\n    if k <= 0 or k > len(nums): return None\n    window = sum(nums[:k])\n    best = window\n    for right in range(k, len(nums)):\n        window += nums[right] - nums[right - k]\n        best = max(best, window)\n    return best / k',
@@ -260,7 +152,6 @@ const patternLessons = <PatternLesson>[
   ),
   PatternLesson(
     category: 'Binary search',
-    visual: PatternVisual.numberLine,
     title: 'Binary search',
     cue: 'Discard half using a monotonic rule.',
     concept:
@@ -273,29 +164,9 @@ const patternLessons = <PatternLesson>[
         'A log viewer can seek the first event at or after a timestamp in an ordered index.',
     watchFor:
         'State whether high is inclusive. Update low to mid + 1 or high to mid - 1 so the interval shrinks.',
-    example: 'Find 9 in sorted [1, 3, 5, 7, 9, 11].',
+    example: 'Find 9 in sorted [1, 3, 5, 7, 9, 11, 13, 15].',
     problemSlug: 'binary-search',
-    tokens: ['1', '3', '5', '7', '9', '11'],
-    frames: [
-      PatternFrame(
-        'Check the middle',
-        'Low 0, high 5, middle 2: value 5 is too small.',
-        [0, 2, 5],
-        state: 'low = 0 · mid = 2 · high = 5',
-      ),
-      PatternFrame(
-        'Discard the left half',
-        'Low becomes 3. Middle 4 has value 9.',
-        [3, 4, 5],
-        state: 'low = 3 · mid = 4 · high = 5',
-      ),
-      PatternFrame(
-        'Found',
-        'Return index 4. No other positions need checking.',
-        [4],
-        state: 'answer = index 4',
-      ),
-    ],
+    dryRun: binarySearchRun,
     code: {
       CodeLanguage.python:
           'def binary_search(nums, target):\n    low, high = 0, len(nums) - 1\n    while low <= high:\n        mid = (low + high) // 2\n        if nums[mid] == target: return mid\n        if nums[mid] < target: low = mid + 1\n        else: high = mid - 1\n    return -1',
@@ -309,7 +180,6 @@ const patternLessons = <PatternLesson>[
   ),
   PatternLesson(
     category: 'Graphs',
-    visual: PatternVisual.graph,
     title: 'Graph traversal',
     cue: 'Visit each reachable state once.',
     concept:
@@ -324,36 +194,7 @@ const patternLessons = <PatternLesson>[
         'Mark a node visited when adding it to the queue, so two neighbors cannot enqueue it twice.',
     example: 'Start at A with edges A–B, A–C, B–D, C–E. Visit in BFS order.',
     problemSlug: 'number-of-islands',
-    tokens: ['A', 'B', 'C', 'D', 'E'],
-    frames: [
-      PatternFrame('Start', 'Queue [A]; mark A visited.', [
-        0,
-      ], state: 'queue: [A] · seen: {A}'),
-      PatternFrame(
-        'Expand A',
-        'Add B and C to the queue. Visit order: A.',
-        [1, 2],
-        state: 'queue: [B, C] · order: [A]',
-      ),
-      PatternFrame(
-        'Expand B',
-        'Add D. Visit order: A, B.',
-        [1, 3],
-        state: 'queue: [C, D] · order: [A, B]',
-      ),
-      PatternFrame(
-        'Expand C',
-        'Add E. Visit order: A, B, C.',
-        [2, 4],
-        state: 'queue: [D, E] · order: [A, B, C]',
-      ),
-      PatternFrame(
-        'Finish',
-        'After D and E, BFS order is A, B, C, D, E.',
-        [3, 4],
-        state: 'queue: [] · order: [A, B, C, D, E]',
-      ),
-    ],
+    dryRun: graphRun,
     code: {
       CodeLanguage.python:
           'from collections import deque\ndef bfs(graph, start):\n    queue = deque([start])\n    seen = {start}\n    order = []\n    while queue:\n        node = queue.popleft()\n        order.append(node)\n        for neighbor in graph[node]:\n            if neighbor not in seen:\n                seen.add(neighbor)\n                queue.append(neighbor)\n    return order',
@@ -367,7 +208,6 @@ const patternLessons = <PatternLesson>[
   ),
   PatternLesson(
     category: '1-D dynamic programming',
-    visual: PatternVisual.sequence,
     title: 'Dynamic programming',
     cue: 'Reuse answers to smaller states.',
     concept:
@@ -382,33 +222,7 @@ const patternLessons = <PatternLesson>[
         'Write the base cases before the recurrence. Check the smallest allowed input.',
     example: 'Count ways to reach stair 5 using moves of 1 or 2 steps.',
     problemSlug: 'climbing-stairs',
-    tokens: ['0', '1', '2', '3', '4', '5'],
-    frames: [
-      PatternFrame('Base cases', 'Ways(0) = 1 and ways(1) = 1.', [
-        0,
-        1,
-      ], state: 'ways: [1, 1]'),
-      PatternFrame('Stair 2', 'Ways(2) = ways(1) + ways(0) = 2.', [
-        0,
-        1,
-        2,
-      ], state: 'ways: [1, 1, 2]'),
-      PatternFrame('Stair 3', 'Ways(3) = 2 + 1 = 3.', [
-        1,
-        2,
-        3,
-      ], state: 'ways: [1, 1, 2, 3]'),
-      PatternFrame('Stair 4', 'Ways(4) = 3 + 2 = 5.', [
-        2,
-        3,
-        4,
-      ], state: 'ways: [1, 1, 2, 3, 5]'),
-      PatternFrame('Stair 5', 'Ways(5) = 5 + 3 = 8.', [
-        3,
-        4,
-        5,
-      ], state: 'ways: [1, 1, 2, 3, 5, 8]'),
-    ],
+    dryRun: stairsRun,
     code: {
       CodeLanguage.python:
           'def climb_stairs(n):\n    previous, current = 1, 1\n    for _ in range(2, n + 1):\n        previous, current = current, previous + current\n    return current',
@@ -456,22 +270,6 @@ class _PatternLibraryState extends State<PatternLibrary> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('PATTERN LIBRARY', style: noteLabel),
-        const SizedBox(height: 12),
-        const Text(
-          'Learn the move.',
-          style: TextStyle(fontSize: 32, fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          '${patternLessons.length} standalone lessons. Learn at your own pace; try a related problem when you are ready.',
-          style: TextStyle(
-            fontSize: 16,
-            height: 1.5,
-            color: context.palette.muted,
-          ),
-        ),
-        const SizedBox(height: 22),
         TextField(
           key: const Key('pattern-search'),
           controller: _searchController,
@@ -524,10 +322,7 @@ class _PatternLibraryState extends State<PatternLibrary> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                pattern.category.toUpperCase(),
-                                style: noteLabel,
-                              ),
+                              Text(pattern.category, style: noteLabel),
                               const SizedBox(height: 12),
                               Text(
                                 pattern.title,
@@ -542,14 +337,6 @@ class _PatternLibraryState extends State<PatternLibrary> {
                                 style: TextStyle(
                                   fontSize: 14,
                                   color: context.palette.muted,
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                'Concept · Templates · Dry run',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: context.palette.accent,
                                 ),
                               ),
                             ],
@@ -585,46 +372,28 @@ class PatternLessonScreen extends StatefulWidget {
   State<PatternLessonScreen> createState() => _PatternLessonScreenState();
 }
 
-class _PatternLessonScreenState extends State<PatternLessonScreen> {
+class _PatternLessonScreenState extends State<PatternLessonScreen>
+    with SingleTickerProviderStateMixin {
   _LessonView _view = _LessonView.concept;
   CodeLanguage _language = CodeLanguage.python;
   _CodeMode _codeMode = _CodeMode.template;
-  int _frame = 0;
-  Timer? _timer;
+  late final _player = DryRunPlayer(widget.lesson.dryRun(), this);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _player.reduceMotion = MediaQuery.disableAnimationsOf(context);
+  }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _player.dispose();
     super.dispose();
   }
 
   void _setView(_LessonView view) {
-    _timer?.cancel();
+    _player.pause();
     setState(() => _view = view);
-  }
-
-  void _move(int index) {
-    _timer?.cancel();
-    setState(() => _frame = index.clamp(0, widget.lesson.frames.length - 1));
-  }
-
-  void _play() {
-    if (_timer?.isActive == true) {
-      _timer?.cancel();
-      setState(() {});
-      return;
-    }
-    if (_frame == widget.lesson.frames.length - 1) _frame = 0;
-    _timer = Timer.periodic(const Duration(milliseconds: 1500), (timer) {
-      if (!mounted) return;
-      if (_frame == widget.lesson.frames.length - 1) {
-        timer.cancel();
-        setState(() {});
-      } else {
-        setState(() => _frame++);
-      }
-    });
-    setState(() {});
   }
 
   @override
@@ -635,12 +404,12 @@ class _PatternLessonScreenState extends State<PatternLessonScreen> {
           ? SafeArea(
               top: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 9, 16, 9),
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                 child: Center(
                   heightFactor: 1,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 760),
-                    child: _controls(),
+                    child: DryRunControls(player: _player),
                   ),
                 ),
               ),
@@ -650,20 +419,24 @@ class _PatternLessonScreenState extends State<PatternLessonScreen> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      widget.lesson.cue,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w600,
+                    // The dry run needs the room on a phone.
+                    if (_view != _LessonView.dryRun) ...[
+                      Text(
+                        widget.lesson.cue,
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 10),
+                      const SizedBox(height: 10),
+                    ],
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -736,6 +509,15 @@ class _PatternLessonScreenState extends State<PatternLessonScreen> {
         widget.lesson.concept,
         style: const TextStyle(fontSize: 16, height: 1.65),
       ),
+      const SizedBox(height: 14),
+      OutlinedButton.icon(
+        onPressed: () {
+          _setView(_LessonView.dryRun);
+          _player.start();
+        },
+        icon: const Icon(Icons.play_arrow_outlined),
+        label: const Text('Watch it run'),
+      ),
       const SizedBox(height: 20),
       _heading('How to recognize it'),
       Text(
@@ -759,12 +541,6 @@ class _PatternLessonScreenState extends State<PatternLessonScreen> {
       Text(
         widget.lesson.watchFor,
         style: const TextStyle(fontSize: 16, height: 1.65),
-      ),
-      const SizedBox(height: 14),
-      OutlinedButton.icon(
-        onPressed: () => _setView(_LessonView.dryRun),
-        icon: const Icon(Icons.play_arrow_outlined),
-        label: const Text('See the example'),
       ),
     ],
   );
@@ -854,78 +630,17 @@ class _PatternLessonScreenState extends State<PatternLessonScreen> {
     );
   }
 
-  Widget _dryRun(BuildContext context) {
-    final frame = widget.lesson.frames[_frame];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _heading('Worked example'),
-        Text(
-          widget.lesson.example,
-          style: const TextStyle(fontSize: 16, height: 1.6),
-        ),
-        const SizedBox(height: 18),
-        PatternDiagram(lesson: widget.lesson, frame: frame, frameIndex: _frame),
-        const SizedBox(height: 18),
-        LinearProgressIndicator(
-          value: (_frame + 1) / widget.lesson.frames.length,
-        ),
-        const SizedBox(height: 14),
-        AnimatedSwitcher(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 220),
-          child: Column(
-            key: ValueKey(_frame),
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${_frame + 1} / ${widget.lesson.frames.length} · ${frame.title}',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 5),
-              Text(
-                frame.note,
-                style: const TextStyle(fontSize: 16, height: 1.6),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _controls() => Wrap(
-    spacing: 8,
+  Widget _dryRun(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      OutlinedButton.icon(
-        onPressed: _frame == 0 ? null : () => _move(_frame - 1),
-        icon: const Icon(Icons.arrow_back, size: 17),
-        label: const Text('Back'),
+      Text(
+        widget.lesson.example,
+        style: const TextStyle(fontSize: 16, height: 1.5),
       ),
-      FilledButton.tonalIcon(
-        onPressed: _play,
-        icon: Icon(
-          _timer?.isActive == true ? Icons.pause : Icons.play_arrow,
-          size: 18,
-        ),
-        label: Text(
-          _timer?.isActive == true
-              ? 'Pause'
-              : _frame == widget.lesson.frames.length - 1
-              ? 'Replay'
-              : 'Play',
-        ),
-      ),
-      OutlinedButton.icon(
-        onPressed: _frame == widget.lesson.frames.length - 1
-            ? null
-            : () => _move(_frame + 1),
-        icon: const Icon(Icons.arrow_forward, size: 17),
-        label: const Text('Next'),
+      const SizedBox(height: 12),
+      DryRunView(
+        player: _player,
+        code: widget.lesson.code[CodeLanguage.python]!,
       ),
     ],
   );

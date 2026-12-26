@@ -36,27 +36,6 @@ const frontendLessons = <EngineeringLesson>[
         'A component framework can render this markup, but the resulting HTML still needs correct semantics.',
     pitfall:
         'A clickable div does not automatically behave like a button for keyboard and assistive technology.',
-    traceInput: ['page title', 'product card', 'add action'],
-    trace: [
-      EngineeringTraceStep(
-        'Landmark',
-        'The main region identifies primary page content.',
-        [0],
-        ['main · Shop products'],
-      ),
-      EngineeringTraceStep(
-        'Structure',
-        'The product heading gives the article a name.',
-        [1],
-        ['article · Canvas bag'],
-      ),
-      EngineeringTraceStep(
-        'Action',
-        'The button exposes a real action control.',
-        [2],
-        ['button · Add to cart'],
-      ),
-    ],
     check: 'Should Add to cart be a link or a button?',
     answer:
         'Use a button because it performs an action. Use a link when the user navigates to another destination.',
@@ -91,31 +70,6 @@ const frontendLessons = <EngineeringLesson>[
         'Flexbox can wrap cards too; grid gives more explicit shared column tracks.',
     pitfall:
         'Fixed widths and large minimums can create horizontal overflow on small screens.',
-    traceInput: [
-      'available width: 320px',
-      'card minimum: up to 16rem',
-      'gap: 1rem',
-    ],
-    trace: [
-      EngineeringTraceStep(
-        'Measure',
-        'The container has a narrow available width.',
-        [0],
-        ['320px'],
-      ),
-      EngineeringTraceStep(
-        'Fit',
-        'Only one card track fits.',
-        [1, 2],
-        ['one column'],
-      ),
-      EngineeringTraceStep(
-        'Wrap',
-        'More cards flow onto new rows.',
-        [0, 1, 2],
-        ['stacked cards'],
-      ),
-    ],
     check: 'Why use a flexible grid track instead of a fixed 400px card width?',
     answer:
         'The flexible track can shrink and wrap for narrow viewports and larger text without forcing horizontal scrolling.',
@@ -152,27 +106,6 @@ const frontendLessons = <EngineeringLesson>[
     alternative:
         'Container queries adapt a component to its own width when the surrounding page layout varies.',
     pitfall: 'Do not disable zoom or rely on hover-only controls.',
-    traceInput: ['phone · 360px', 'tablet · 700px', 'desktop · 1100px'],
-    trace: [
-      EngineeringTraceStep(
-        'Phone',
-        'Filters stack above products.',
-        [0],
-        ['single column'],
-      ),
-      EngineeringTraceStep(
-        'Tablet',
-        'Content still prioritizes readable width.',
-        [1],
-        ['single column'],
-      ),
-      EngineeringTraceStep(
-        'Desktop',
-        'Sidebar and main content fit together.',
-        [2],
-        ['two columns'],
-      ),
-    ],
     check: 'What should determine a breakpoint?',
     answer:
         'The point where the content needs a different arrangement, not a particular device model name.',
@@ -205,27 +138,6 @@ add.addEventListener('click', () => {
         'A UI framework can render from state automatically; the event → state → view reasoning stays the same.',
     pitfall:
         'Updating the badge without updating the underlying cart state makes later checkout inconsistent.',
-    traceInput: ['count = 0', 'click Add', 'count display'],
-    trace: [
-      EngineeringTraceStep(
-        'Initial',
-        'State and view both show zero.',
-        [0],
-        ['0'],
-      ),
-      EngineeringTraceStep(
-        'Event',
-        'The click handler increments state.',
-        [1],
-        ['cartCount = 1'],
-      ),
-      EngineeringTraceStep(
-        'Render',
-        'The output reflects the new state.',
-        [2],
-        ['display = 1'],
-      ),
-    ],
     check: 'Which is the source of truth: the badge text or the cart state?',
     answer: 'The cart state. The badge is a view derived from it.',
   ),
@@ -263,27 +175,6 @@ add.addEventListener('click', () => {
         'A framework form library can manage state and validation, but the final controls still need accessible labels and server validation.',
     pitfall:
         'Placeholder text is not a persistent label and should not be the only field description.',
-    traceInput: ['email field', 'postcode field', 'Continue button'],
-    trace: [
-      EngineeringTraceStep(
-        'Enter',
-        'The learner fills named fields.',
-        [0, 1],
-        ['email + postcode'],
-      ),
-      EngineeringTraceStep(
-        'Check',
-        'Browser constraints catch missing required values.',
-        [0, 1],
-        ['valid form'],
-      ),
-      EngineeringTraceStep(
-        'Submit',
-        'The handler reads named form data.',
-        [2],
-        ['shipping payload'],
-      ),
-    ],
     check: 'Why is a label better than only a placeholder?',
     answer:
         'A label remains available and is associated with the input for focus and assistive technology; a placeholder disappears as the user types.',
@@ -320,27 +211,6 @@ add.addEventListener('click', () => {
         'A data-fetching library can add request deduplication and caching; begin by understanding the response lifecycle.',
     pitfall:
         'fetch does not reject merely because the server returned 404 or 500.',
-    traceInput: ['GET /api/products', 'response: 200', 'JSON array'],
-    trace: [
-      EngineeringTraceStep(
-        'Request',
-        'The browser asks for products.',
-        [0],
-        ['pending'],
-      ),
-      EngineeringTraceStep(
-        'Check',
-        'A 200 status passes response.ok.',
-        [1],
-        ['success'],
-      ),
-      EngineeringTraceStep(
-        'Parse',
-        'The JSON body becomes product data.',
-        [2],
-        ['render products'],
-      ),
-    ],
     check: 'Does fetch reject automatically for an HTTP 500 response?',
     answer:
         'No. Check response.ok or response.status; fetch rejects for network-level failures and some other request errors.',
@@ -373,27 +243,6 @@ if (state.kind === 'ready') renderProducts(state.products);''',
     alternative:
         'A state machine library can formalize more complex flows; a small discriminated union is enough for a simple list.',
     pitfall: 'Do not show “No products” while the request is still loading.',
-    traceInput: ['request begins', 'response: []', 'network failure'],
-    trace: [
-      EngineeringTraceStep(
-        'Pending',
-        'The request has started but no result exists.',
-        [0],
-        ['loading'],
-      ),
-      EngineeringTraceStep(
-        'Empty',
-        'A successful empty array is an empty state.',
-        [1],
-        ['no matches'],
-      ),
-      EngineeringTraceStep(
-        'Failed',
-        'A rejected request needs an error and retry.',
-        [2],
-        ['retry available'],
-      ),
-    ],
     check: 'How does an empty result differ from a failed request?',
     answer:
         'Empty means the request succeeded and returned no items. Failed means the app could not establish a valid result.',
@@ -429,27 +278,6 @@ const productPath = url.pathname.match(new RegExp('^/products/([0-9]+)\$'));''',
         'A router library handles path matching and history events for larger apps.',
     pitfall:
         'pushState does not automatically render the new view or handle popstate; wire both directions.',
-    traceInput: ['catalog · all', 'choose bags', 'press Back'],
-    trace: [
-      EngineeringTraceStep(
-        'Initial',
-        'The URL has no category filter.',
-        [0],
-        ['all products'],
-      ),
-      EngineeringTraceStep(
-        'Navigate',
-        'A category is written into history.',
-        [1],
-        ['?category=bags'],
-      ),
-      EngineeringTraceStep(
-        'Back',
-        'The browser restores the previous URL.',
-        [2],
-        ['all products again'],
-      ),
-    ],
     check:
         'What extra event must an app handle when a user presses browser Back?',
     answer:
@@ -489,27 +317,6 @@ renderProductCard({ product, onAdd: addProduct });''',
         'For a tiny static page, a simple function or template may be clearer than a component framework.',
     pitfall:
         'A component that directly modifies global cart state is harder to reuse and test.',
-    traceInput: ['product data', 'ProductCard', 'onAdd callback'],
-    trace: [
-      EngineeringTraceStep(
-        'Input',
-        'The parent supplies one product.',
-        [0],
-        ['Canvas bag · 19.00'],
-      ),
-      EngineeringTraceStep(
-        'Render',
-        'The card formats and displays it.',
-        [1],
-        ['visible card'],
-      ),
-      EngineeringTraceStep(
-        'Action',
-        'The card reports the selected ID.',
-        [2],
-        ['onAdd(12)'],
-      ),
-    ],
     check: 'Why pass an onAdd callback into a product card?',
     answer:
         'The card reports the action while the parent owns cart state and decides what adding means.',
@@ -542,27 +349,6 @@ cartDialog.addEventListener('close', () => trigger.focus());''',
         'A tested accessible dialog component can manage focus, but verify its actual keyboard behavior.',
     pitfall:
         'Do not remove outlines without providing an equally visible focus state.',
-    traceInput: ['Tab', 'Open cart button', 'Close dialog'],
-    trace: [
-      EngineeringTraceStep(
-        'Focus',
-        'Tab moves to a native button.',
-        [0, 1],
-        ['focus ring visible'],
-      ),
-      EngineeringTraceStep(
-        'Open',
-        'Keyboard activation opens the cart.',
-        [1],
-        ['dialog open'],
-      ),
-      EngineeringTraceStep(
-        'Return',
-        'Closing restores focus to the trigger.',
-        [2],
-        ['focus: Open cart'],
-      ),
-    ],
     check: 'What should happen to focus after a modal cart dialog closes?',
     answer: 'It should return to the opener or another logical next location.',
   ),
@@ -596,27 +382,6 @@ cartDialog.addEventListener('close', () => trigger.focus());''',
         'A UI library may provide tokens; customize them around real product needs.',
     pitfall:
         'A token called red-500 does not communicate purpose; semantic names make theme changes clearer.',
-    traceInput: ['surface token', 'text token', 'dark preference'],
-    trace: [
-      EngineeringTraceStep(
-        'Define',
-        'Light tokens provide the base pairing.',
-        [0, 1],
-        ['paper + charcoal'],
-      ),
-      EngineeringTraceStep(
-        'Apply',
-        'Components read tokens instead of fixed values.',
-        [0, 1],
-        ['consistent cards'],
-      ),
-      EngineeringTraceStep(
-        'Adapt',
-        'Dark preference swaps semantic values.',
-        [2],
-        ['dark surface + light text'],
-      ),
-    ],
     check: 'Why name a token --surface rather than --cream?',
     answer:
         'Its purpose remains the same when another theme uses a non-cream value.',
@@ -647,27 +412,6 @@ await expect(page.getByLabel('Email')).toBeVisible();''',
         'Unit tests are useful for pure formatters; browser tests cover markup and focus.',
     pitfall:
         'A test that only checks a function call can miss whether the shopper saw the correct result.',
-    traceInput: ['catalog page', 'Add to cart', 'cart status'],
-    trace: [
-      EngineeringTraceStep(
-        'Open',
-        'The browser renders the catalog.',
-        [0],
-        ['products visible'],
-      ),
-      EngineeringTraceStep(
-        'Act',
-        'A user activates Add to cart.',
-        [1],
-        ['click'],
-      ),
-      EngineeringTraceStep(
-        'Assert',
-        'The page reports the change.',
-        [2],
-        ['1 item in cart'],
-      ),
-    ],
     check:
         'What does a browser test catch that a price-formatting unit test does not?',
     answer:
@@ -699,27 +443,6 @@ console.info('Deferred product images:', images.length);''',
         'Server rendering or static generation may improve the first view for content-heavy pages.',
     pitfall:
         'Do not lazy-load a first-screen hero image without measuring the effect.',
-    traceInput: ['HTML', 'first product image', 'offscreen image'],
-    trace: [
-      EngineeringTraceStep(
-        'Parse',
-        'The browser receives meaningful HTML.',
-        [0],
-        ['content structure'],
-      ),
-      EngineeringTraceStep(
-        'Prioritize',
-        'Visible content loads early.',
-        [1],
-        ['first product shown'],
-      ),
-      EngineeringTraceStep(
-        'Defer',
-        'Offscreen media waits.',
-        [2],
-        ['less startup work'],
-      ),
-    ],
     check: 'Why set width and height on product images?',
     answer:
         'The browser reserves space before images load, reducing layout shifts.',
@@ -751,27 +474,6 @@ description.textContent = product.description;''',
         'If rich content is required, use a maintained sanitizer with a narrow allowed markup policy.',
     pitfall:
         'Client rendering safety does not replace server authorization or input validation.',
-    traceInput: ['name from API', '<script> text', 'product card'],
-    trace: [
-      EngineeringTraceStep(
-        'Receive',
-        'The API supplies an untrusted name.',
-        [0, 1],
-        ['raw text'],
-      ),
-      EngineeringTraceStep(
-        'Assign',
-        'textContent treats the value as text.',
-        [1],
-        ['escaped display'],
-      ),
-      EngineeringTraceStep(
-        'Render',
-        'The card shows the name without new HTML.',
-        [2],
-        ['safe title'],
-      ),
-    ],
     check: 'Which is safer for a plain product name: textContent or innerHTML?',
     answer:
         'textContent, because it renders the value as text rather than parsing it as HTML.',
@@ -806,27 +508,6 @@ window.addEventListener('online', () => refreshCatalog());''',
         'An offline-first app can queue writes, but needs conflict resolution and a visible pending state.',
     pitfall:
         'Navigator.onLine is only a hint; an API request can fail while it reports online.',
-    traceInput: ['catalog cached', 'connection lost', 'checkout attempt'],
-    trace: [
-      EngineeringTraceStep(
-        'Read',
-        'Previously cached catalog data remains available.',
-        [0],
-        ['saved products'],
-      ),
-      EngineeringTraceStep(
-        'Explain',
-        'The UI marks it as potentially stale.',
-        [1],
-        ['offline status'],
-      ),
-      EngineeringTraceStep(
-        'Protect',
-        'Checkout is not marked complete without confirmation.',
-        [2],
-        ['not confirmed'],
-      ),
-    ],
     check:
         'Can the UI mark an order complete when the checkout request times out?',
     answer:
@@ -861,27 +542,6 @@ await expect(page.getByRole('heading', { name: 'Cart' }))
         'A platform may automate upload and rollback, but product-specific smoke checks remain necessary.',
     pitfall:
         'A green build does not prove deep links or stale browser caches behave after release.',
-    traceInput: ['production build', 'deep-link check', 'real phone'],
-    trace: [
-      EngineeringTraceStep(
-        'Build',
-        'Release assets compile.',
-        [0],
-        ['artifact ready'],
-      ),
-      EngineeringTraceStep(
-        'Verify',
-        'Direct URLs and API calls are checked.',
-        [1],
-        ['routes work'],
-      ),
-      EngineeringTraceStep(
-        'Observe',
-        'A phone test checks update and interaction quality.',
-        [2],
-        ['usable release'],
-      ),
-    ],
     check: 'Why test /products/12 directly after deployment?',
     answer:
         'A direct deep link may fail if the host does not serve the app shell for nested routes.',

@@ -1,0 +1,14 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Checks that each learner can only reach their own work.",
+  "scripts": {
+    "test": "firebase emulators:exec --config ../../firebase.json --project demo-reasonmint --only firestore \"node --test\"",
+    "test:accounts": "firebase emulators:exec --config ../../firebase.json --project demo-reasonmint --only auth,firestore \"node account-flow.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.0",
+    "firebase": "^12.0.0",
+    "firebase-tools": "^14.0.0"
+  }
+}

@@ -3,9 +3,9 @@ import 'code_specs.dart';
 import 'interview_lessons.dart';
 import 'pilot_lessons.dart';
 
-/// LoopLoom's independently written learning prompts for the community Blind 75
+/// Reasonmint's independently written learning prompts for the community Blind 75
 /// question set. External challenge links point to LeetCode; statements and
-/// editorials here are authored for LoopLoom.
+/// editorials here are authored for Reasonmint.
 enum BlindValueKind {
   integer,
   boolean,

@@ -1,14 +1,7 @@
 part 'sql_course_lessons.dart';
 
-/// A standalone, SQLite-flavoured course. The visual traces are authored
-/// explanations of the sample data, not a SQL execution engine.
-class SqlTraceStep {
-  const SqlTraceStep(this.title, this.explanation, this.active, this.output);
-  final String title, explanation;
-  final List<int> active;
-  final List<String> output;
-}
-
+/// A standalone, SQLite-flavoured course. Its animations are in
+/// `sql_animations.dart`.
 class SqlLesson {
   const SqlLesson({
     required this.id,
@@ -25,16 +18,12 @@ class SqlLesson {
     required this.appCode,
     required this.alternative,
     required this.pitfall,
-    required this.traceInput,
-    required this.trace,
     required this.check,
     required this.answer,
   });
 
   final String id, unit, title, summary, concept, why, when, operation;
   final String sql, result, application, appCode, alternative, pitfall;
-  final List<String> traceInput;
-  final List<SqlTraceStep> trace;
   final String check, answer;
 }
 

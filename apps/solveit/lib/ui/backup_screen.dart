@@ -6,7 +6,7 @@ import '../data/lesson_catalog.dart';
 import 'readable_surface.dart';
 import '../features/coaching/session_controller.dart';
 import 'backup_file_transfer.dart';
-import 'looploom_theme.dart';
+import 'app_theme.dart';
 
 class BackupScreen extends StatefulWidget {
   const BackupScreen({super.key, required this.store});
@@ -83,7 +83,7 @@ class _BackupScreenState extends State<BackupScreen> {
       final date = DateTime.now().toIso8601String().substring(0, 10);
       final saved = await saveWorkbookBackupFile(
         text,
-        'LoopLoom-workbook-$date.json',
+        'Reasonmint-workbook-$date.json',
       );
       if (mounted) {
         setState(
@@ -163,7 +163,7 @@ class _BackupScreenState extends State<BackupScreen> {
         plan = null;
         restoreStudyPreferences = false;
         status =
-            'This backup could not be read. Use a complete LoopLoom version 1 backup, up to 2 MB and 500 attempts.';
+            'This backup could not be read. Use a complete Reasonmint version 1 backup, up to 2 MB and 500 attempts.';
       });
     }
   }
@@ -220,7 +220,7 @@ class _BackupScreenState extends State<BackupScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text('KEEP YOUR WORK', style: noteLabel),
+                  const Text('Keep your work', style: noteLabel),
                   const SizedBox(height: 16),
                   const Text(
                     'A copy for later.',

@@ -21,7 +21,9 @@ class PreviewHandler(SimpleHTTPRequestHandler):
 
     def send_head(self):
         route = urlsplit(self.path).path
-        if route not in ("/", "/index.html", "/flutter_bootstrap.js"):
+        # Like Firebase Hosting, answer in-app links such as /learn with the app.
+        page = "." not in route.rsplit("/", 1)[-1]
+        if not page and route not in ("/index.html", "/flutter_bootstrap.js"):
             return super().send_head()
         filename = "flutter_bootstrap.js" if route.endswith(".js") else "index.html"
         try:
@@ -54,7 +56,7 @@ def main():
     if not (WEB_ROOT / "main.dart.js").is_file():
         parser.error("Run flutter build web from apps/solveit first")
     server = ThreadingHTTPServer(("127.0.0.1", args.port), PreviewHandler)
-    print(f"LoopLoom guided/development preview: http://127.0.0.1:{args.port}/", flush=True)
+    print(f"Reasonmint guided/development preview: http://127.0.0.1:{args.port}/", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:looploom/data/pilot_lessons.dart';
-import 'package:looploom/app.dart';
-import 'package:looploom/features/coaching/practice_screen.dart';
-import 'package:looploom/features/coaching/coach_provider.dart';
-import 'package:looploom/features/coaching/session_controller.dart';
-import 'package:looploom/ui/looploom_theme.dart';
+import 'package:reasonmint/data/pilot_lessons.dart';
+import 'package:reasonmint/app.dart';
+import 'package:reasonmint/features/coaching/practice_screen.dart';
+import 'package:reasonmint/features/coaching/coach_provider.dart';
+import 'package:reasonmint/features/coaching/session_controller.dart';
+import 'package:reasonmint/ui/app_theme.dart';
 
 class _ReplyCoach implements CoachProvider {
   _ReplyCoach({this.fail = false});
@@ -29,7 +29,7 @@ class _ReplyCoach implements CoachProvider {
 }
 
 void main() {
-  testWidgets('AI review opens feedback and unlocks the next step', (
+  testWidgets('Gemini review is optional and never blocks the next step', (
     tester,
   ) async {
     final store = PracticeStore(coach: _ReplyCoach());
@@ -42,21 +42,21 @@ void main() {
         home: PracticeScreen(session: session, store: store),
       ),
     );
-    expect(find.text('Review with AI'), findsOneWidget);
-    expect(find.text('I checked my work · continue'), findsNothing);
-    await tester.ensureVisible(find.text('Review with AI'));
-    await tester.tap(find.text('Review with AI'));
+    expect(find.text('Ask Gemini for a second opinion'), findsOneWidget);
+    expect(find.byKey(const Key('continue-step')), findsOneWidget);
+    await tester.ensureVisible(find.text('Ask Gemini for a second opinion'));
+    await tester.tap(find.text('Ask Gemini for a second opinion'));
     await tester.pumpAndSettle();
     expect(find.text('AI coach suggestion'), findsOneWidget);
     expect(find.textContaining('likely sound'), findsWidgets);
     await tester.tap(find.text('I understand'));
     await tester.pumpAndSettle();
-    expect(find.text('I checked my work · continue'), findsOneWidget);
+    expect(find.byKey(const Key('continue-step')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await store.close();
   });
 
-  testWidgets('AI failure is visible and offline review stays available', (
+  testWidgets('AI failure is visible and the in-app coach stays available', (
     tester,
   ) async {
     final store = PracticeStore(coach: _ReplyCoach(fail: true));
@@ -69,14 +69,14 @@ void main() {
         home: PracticeScreen(session: session, store: store),
       ),
     );
-    await tester.ensureVisible(find.text('Review with AI'));
-    await tester.tap(find.text('Review with AI'));
+    await tester.ensureVisible(find.text('Ask Gemini for a second opinion'));
+    await tester.tap(find.text('Ask Gemini for a second opinion'));
     await tester.pumpAndSettle();
     expect(find.text('AI coach unavailable'), findsOneWidget);
     await tester.tap(find.text('I understand'));
     await tester.pumpAndSettle();
-    expect(find.text('Review offline'), findsOneWidget);
-    expect(find.text('I checked my work · continue'), findsNothing);
+    expect(find.text('Your coach'), findsOneWidget);
+    expect(find.byKey(const Key('continue-step')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await store.close();
   });
@@ -95,9 +95,9 @@ void main() {
         home: PracticeScreen(session: session, store: store),
       ),
     );
-    expect(find.text('Save my thinking'), findsOneWidget);
-    expect(find.text('Review offline'), findsNothing);
-    expect(find.text('I checked my work · continue'), findsNothing);
+    expect(find.text('Check my answer'), findsOneWidget);
+    expect(find.text('Your coach'), findsNothing);
+    expect(find.byKey(const Key('continue-step')), findsNothing);
     await tester.enterText(
       find.byType(TextField).first,
       'The input is a list and I need to return the requested result.',
@@ -105,32 +105,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(session.reasoningDraft, isNotEmpty);
     await tester.scrollUntilVisible(
-      find.text('Save my thinking'),
+      find.text('Check my answer'),
       350,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.tap(find.text('Save my thinking'));
+    await tester.tap(find.text('Check my answer'));
     await tester.pumpAndSettle();
-    expect(find.text('Save my thinking'), findsNothing);
-    expect(find.text('Review offline'), findsOneWidget);
-    expect(find.text('I checked my work · continue'), findsNothing);
+    expect(find.text('Check my answer'), findsNothing);
+    expect(find.text('Your coach'), findsOneWidget);
+    expect(find.byKey(const Key('continue-step')), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('Review offline'),
+      find.byKey(const Key('continue-step')),
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.tap(find.text('Review offline'));
-    await tester.pumpAndSettle();
-    expect(find.text('Review your thinking'), findsOneWidget);
-    await tester.tap(find.text('I understand'));
-    await tester.pumpAndSettle();
-    expect(find.text('I checked my work · continue'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('I checked my work · continue'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.text('I checked my work · continue'));
+    await tester.tap(find.byKey(const Key('continue-step')));
     await tester.pumpAndSettle();
     expect(session.stage.index, 1);
     await tester.pumpWidget(const SizedBox());
@@ -144,9 +133,9 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(LoopLoomApp(store: PracticeStore()));
+      await tester.pumpWidget(ReasonmintApp(store: PracticeStore()));
       await tester.pumpAndSettle();
-      final action = find.text('Start guided practice');
+      final action = find.byKey(const Key('start-next'));
       expect(action, findsOneWidget);
       expect(tester.getBottomLeft(action).dy, lessThan(760));
     },
@@ -171,11 +160,11 @@ void main() {
       );
 
       await tester.scrollUntilVisible(
-        find.text('Step tools'),
+        find.text('Need more help?'),
         400,
         scrollable: find.byType(Scrollable).first,
       );
-      await tester.tap(find.text('Step tools'));
+      await tester.tap(find.text('Need more help?'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Walk through example'));
       await tester.pumpAndSettle();
@@ -209,11 +198,11 @@ void main() {
       ),
     );
     await tester.scrollUntilVisible(
-      find.text('Step tools'),
+      find.text('Need more help?'),
       400,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.tap(find.text('Step tools'));
+    await tester.tap(find.text('Need more help?'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Reveal explanation'));
     await tester.pumpAndSettle();
@@ -225,7 +214,7 @@ void main() {
     await tester.tap(find.text('I understand'));
     await tester.pumpAndSettle();
     expect(session.solutionRevealed, isTrue);
-    await tester.tap(find.text('Step tools'));
+    await tester.tap(find.text('Need more help?'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('View explanation'));
     await tester.pumpAndSettle();

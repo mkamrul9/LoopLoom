@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:looploom/data/daily_practice_plan.dart';
-import 'package:looploom/data/pilot_lessons.dart';
-import 'package:looploom/domain/learner_preferences.dart';
-import 'package:looploom/features/coaching/session_controller.dart';
+import 'package:reasonmint/data/daily_practice_plan.dart';
+import 'package:reasonmint/data/pilot_lessons.dart';
+import 'package:reasonmint/domain/learner_preferences.dart';
+import 'package:reasonmint/features/coaching/session_controller.dart';
 
 SessionController completed(int lessonIndex) {
   final session = SessionController(

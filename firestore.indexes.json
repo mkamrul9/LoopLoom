@@ -1,0 +1,7 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    {"collectionGroup": "attempts", "fieldPath": "data", "indexes": []},
+    {"collectionGroup": "state", "fieldPath": "data", "indexes": []}
+  ]
+}

@@ -1,4 +1,4 @@
-# LoopLoom product and delivery roadmap
+# Reasonmint product and delivery roadmap
 
 Planning baseline: 29 October 2026. Scope, timing, prices, and success targets below are proposals, not achieved results or revenue forecasts.
 
@@ -12,7 +12,7 @@ The first product is a coding coach. Software Essentials now includes database, 
 
 ## Software Essentials: three courses
 
-The standalone database course contains 21 lessons in six units: foundations, reading data, relationships, reliable changes, performance and design, and application practice. Backend Engineering adds 16 lessons across request foundations, data and identity, reliable services, and shipping/operation. Frontend Engineering adds 16 lessons across browser foundations, application flow, quality/access, and shipping/improvement. One shop example connects schema design, APIs, and browser UI. Lessons explain what, why, when, and how; show focused code and expected results; connect the concept to an application; and end with a short check. Controllable visual traces illustrate sample flows. They do not execute code. Completion is stored locally and included in workbook backups. The courses are independent of the interview problem roadmaps. See [the course scope](SOFTWARE_ESSENTIALS.md).
+The standalone database course contains 21 lessons in six units: foundations, reading data, relationships, reliable changes, performance and design, and application practice. Backend Engineering adds 16 lessons across request foundations, data and identity, reliable services, and shipping/operation. Frontend Engineering adds 16 lessons across browser foundations, application flow, quality/access, and shipping/improvement. One shop example connects schema design, APIs, and browser UI. Lessons explain what, why, when, and how; show focused code and expected results; connect the concept to an application; and end with a short check. Every lesson has its own step-by-step animation of the example. The animations are drawn by hand and do not execute code. Completion is stored locally and included in workbook backups. The courses are independent of the interview problem roadmaps. See [the course scope](SOFTWARE_ESSENTIALS.md).
 
 ## The learning session
 
@@ -33,7 +33,7 @@ Progress states: not started, in progress, self-reviewed, verified solved with a
 Roadmaps reference one shared problem catalog. A solved problem contributes to every roadmap containing it; attempts remain tied to the content version and language.
 
 - Foundation track: optional diagnostic refreshers in syntax, arrays, strings, complexity, maps/sets, two pointers, fixed/variable windows, stacks, binary search, and recursion basics. Experienced learners can skip mastered refreshers.
-- Blind 75 (available as a draft path): 75 community-list entries grouped into four phases and sixteen patterns, with a guided five-checkpoint lesson for each entry. Fifteen entries reuse matching Starter 30 lesson IDs and retain progress; sixty use original LoopLoom prompts. The path filters by difficulty and opens the official LeetCode challenge externally. LoopLoom is not affiliated with LeetCode and does not submit code or synchronize results.
+- Blind 75 (available as a draft path): 75 community-list entries grouped into four phases and sixteen patterns, with a guided five-checkpoint lesson for each entry. Fifteen entries reuse matching Starter 30 lesson IDs and retain progress; sixty use original Reasonmint prompts. The path filters by difficulty and opens the official LeetCode challenge externally. Reasonmint is not affiliated with LeetCode and does not submit code or synchronize results.
 - Starter 30: three warm-ups and twenty-seven intermediate foundation lessons remain available as a separate track.
 - Mastery 300: the app now contains 300 guided challenge entries across interview patterns, including the existing Blind 75. Each entry links to the official external challenge and has five reasoning checkpoints. Full problem statements remain on linked challenge pages. Ninety extensions have problem-specific original prompts, examples, edge cases, hints, and explanations; 135 still use pattern-level guidance and need editorial customization and review. Pattern-family targets, selection criteria, and progression are specified in [the Mastery 300 curriculum plan](MASTER_300_CURRICULUM.md).
 - A local in-app review queue now schedules each self-reviewed lesson after 1, 3, 7, then 14 days, based on completed attempts. The queue appears on Learn and History and starts a fresh guided attempt. It does not send notifications or claim mastery.

@@ -17,3 +17,5 @@ dist/*.apk
 .firebase/
 apps/solveit/firebase.ai.json
 firebase-debug.log
+**/node_modules/
+firestore-debug.log

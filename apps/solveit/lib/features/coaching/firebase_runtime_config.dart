@@ -1,4 +1,5 @@
 import 'package:firebase_app_check/firebase_app_check.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
@@ -28,7 +29,20 @@ class FirebaseRuntimeConfig {
   );
   static const _debugAppCheck = bool.fromEnvironment('LOOPLOOM_APPCHECK_DEBUG');
 
+  /// Account checks run against Firebase emulators on this computer, with a
+  /// made-up project. Release builds always ignore this setting.
+  static const usesLocalFirebase =
+      !kReleaseMode && bool.fromEnvironment('REASONMINT_LOCAL_FIREBASE');
+
   static FirebaseOptions? get currentPlatformOptions {
+    if (usesLocalFirebase) {
+      return const FirebaseOptions(
+        apiKey: 'local-only',
+        appId: '1:1:web:1',
+        messagingSenderId: '1',
+        projectId: 'demo-reasonmint',
+      );
+    }
     if (_apiKey.isEmpty || _projectId.isEmpty || _senderId.isEmpty) {
       return null;
     }
@@ -56,14 +70,20 @@ class FirebaseRuntimeConfig {
 
   static bool get isConfigured => currentPlatformOptions != null;
 
-  static Future<void> initializeForAi() async {
+  static Future<void> initialize() async {
     final options = currentPlatformOptions;
     if (options == null) {
-      throw StateError('Firebase AI configuration is missing for this app.');
+      throw StateError('Firebase configuration is missing for this app.');
     }
     if (Firebase.apps.isEmpty) {
+      // Otherwise a reload would check the remembered user with live Firebase.
+      if (usesLocalFirebase) FirebaseAuth.persistWebEmulatorOrigin = true;
       await Firebase.initializeApp(options: options);
+      if (usesLocalFirebase) {
+        await FirebaseAuth.instance.useAuthEmulator('127.0.0.1', 9187);
+      }
     }
+    if (usesLocalFirebase) return;
     await FirebaseAppCheck.instance.activate(
       providerAndroid: kDebugMode || _debugAppCheck
           ? const AndroidDebugProvider()
