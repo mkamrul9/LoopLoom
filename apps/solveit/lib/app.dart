@@ -299,6 +299,7 @@ class _ReasonmintAppState extends State<ReasonmintApp> {
                       lesson == null
                           ? const _RouteNotFound()
                           : SqlLessonScreen(
+                              key: ValueKey(lesson.id),
                               lesson: lesson,
                               store: store,
                               onNext: (next) => _router!.pushNamed(
@@ -329,6 +330,7 @@ class _ReasonmintAppState extends State<ReasonmintApp> {
                       lesson == null
                           ? const _RouteNotFound()
                           : EngineeringLessonScreen(
+                              key: ValueKey(lesson.id),
                               lesson: lesson,
                               store: store,
                               onNext: (next) => _router!.pushNamed(
@@ -830,6 +832,7 @@ class _LearningHomeState extends State<LearningHome> {
       screen = lesson == null
           ? null
           : SqlLessonScreen(
+              key: ValueKey(lesson.id),
               lesson: lesson,
               store: store,
               onNext: (next) => openEssentialsLesson('sql', next.id),
@@ -840,6 +843,7 @@ class _LearningHomeState extends State<LearningHome> {
       screen = lesson == null
           ? null
           : EngineeringLessonScreen(
+              key: ValueKey(lesson.id),
               lesson: lesson,
               store: store,
               onNext: (next) => openEssentialsLesson(courseId, next.id),

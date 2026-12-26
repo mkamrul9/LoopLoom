@@ -8,7 +8,7 @@ import '../../ui/app_theme.dart';
 
 /// What an item means right now. Colour is never the only signal: the caption
 /// always says the same thing in words.
-enum Tone { plain, active, solid, good, faded, quiet, ghost }
+enum Tone { plain, active, solid, good, bad, faded, quiet, ghost }
 
 enum Look { box, round, text, frame, pointUp, pointDown }
 
@@ -117,6 +117,10 @@ class DryRun {
 
   /// The result box of the latest equation.
   String get result => 'eq$_equations.${_parts - 1}';
+
+  bool uses(Tone tone) => steps.any(
+    (step) => step.actors.values.any((actor) => actor.tone == tone),
+  );
 
   Actor actor(String id) => _actors[id]!;
   bool has(String id) => _actors.containsKey(id);
@@ -425,9 +429,14 @@ class DryRunPlayer extends ChangeNotifier {
 
 /// The picture, its caption, and the line of code that is running.
 class DryRunView extends StatefulWidget {
-  const DryRunView({super.key, required this.player, required this.code});
+  const DryRunView({
+    super.key,
+    required this.player,
+    required this.code,
+    this.codeTitle = 'Python line running',
+  });
   final DryRunPlayer player;
-  final String code;
+  final String code, codeTitle;
 
   @override
   State<DryRunView> createState() => _DryRunViewState();
@@ -525,9 +534,13 @@ class _DryRunViewState extends State<DryRunView> {
             spacing: 16,
             runSpacing: 4,
             children: [
-              _key(context, colors, Tone.active, 'Now'),
-              _key(context, colors, Tone.good, 'Done'),
-              _key(context, colors, Tone.faded, 'Set aside'),
+              for (final (tone, label) in const [
+                (Tone.active, 'Now'),
+                (Tone.good, 'Done'),
+                (Tone.bad, 'Problem'),
+                (Tone.faded, 'Set aside'),
+              ])
+                if (run.uses(tone)) _key(context, colors, tone, label),
             ],
           ),
         ],
@@ -577,7 +590,7 @@ class _DryRunViewState extends State<DryRunView> {
           children: [
             Expanded(
               child: Text(
-                'Python line running',
+                widget.codeTitle,
                 style: noteLabel.copyWith(color: context.palette.muted),
               ),
             ),
@@ -608,7 +621,7 @@ class _DryRunViewState extends State<DryRunView> {
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 14),
                           child: Text(
-                            'Setting up',
+                            'No code runs in this step',
                             style: TextStyle(
                               fontSize: 14,
                               height: 1.7,
@@ -748,11 +761,15 @@ class StageColors {
   Color get _good => dark ? const Color(0xFF6FD3A0) : const Color(0xFF1A7F4E);
   Color get _goodWash =>
       dark ? const Color(0xFF16382A) : const Color(0xFFDDF3E7);
+  Color get _bad => dark ? const Color(0xFFFF9C91) : const Color(0xFFB3261E);
+  Color get _badWash =>
+      dark ? const Color(0xFF46211F) : const Color(0xFFFBE5E2);
 
   Color fill(Tone tone) => switch (tone) {
     Tone.active => palette.accentWash,
     Tone.solid => palette.accent,
     Tone.good => _goodWash,
+    Tone.bad => _badWash,
     Tone.ghost => palette.sheet.withValues(alpha: 0),
     _ => palette.sheet,
   };
@@ -760,6 +777,7 @@ class StageColors {
   Color border(Tone tone) => switch (tone) {
     Tone.active || Tone.solid => palette.accent,
     Tone.good => _good,
+    Tone.bad => _bad,
     Tone.ghost => palette.line.withValues(alpha: 0),
     Tone.faded => palette.muted,
     _ => dark ? const Color(0xFF46546B) : const Color(0xFFC3CCDA),
@@ -775,6 +793,7 @@ class StageColors {
   Color ink(Tone tone) => switch (tone) {
     Tone.active || Tone.solid => palette.accent,
     Tone.good => _good,
+    Tone.bad => _bad,
     Tone.quiet => palette.muted,
     _ => palette.ink,
   };
@@ -858,14 +877,16 @@ class DryRunPainter extends CustomPainter {
       final source = a.actors[actor.from] ?? b.actors[actor.from];
       drawn[actor.id] = _entering(actor, source, t);
     }
+    // Frames sit behind what they surround; flying items pass over everything.
+    bool isFrame(_Drawn item) => item.actor.look == Look.frame && !item.flying;
+    drawn.values.where(isFrame).forEach((item) => _paintActor(canvas, item));
     for (final id in {...a.links.keys, ...b.links.keys}) {
       _paintLink(canvas, a.links[id], b.links[id], drawn, t);
     }
-    // Flying items pass over everything else.
     for (final flying in [false, true]) {
-      for (final item in drawn.values) {
-        if (item.flying == flying) _paintActor(canvas, item);
-      }
+      drawn.values
+          .where((item) => item.flying == flying && !isFrame(item))
+          .forEach((item) => _paintActor(canvas, item));
     }
   }
 
@@ -879,8 +900,11 @@ class DryRunPainter extends CustomPainter {
 
   _Drawn _moving(Actor a, Actor b, double t) {
     final move = Curves.easeInOutCubic.transform(_part(t, 0, .8));
-    final tint = Curves.easeOut.transform(_part(t, .1, .7));
     final relabelled = a.label != b.label;
+    // New words and their colour change together.
+    final tint = relabelled
+        ? _part(t, .6, .8)
+        : Curves.easeOut.transform(_part(t, .1, .7));
     final pop = relabelled ? math.sin(_part(t, .55, 1) * math.pi) * .18 : 0.0;
     return _Drawn(
       relabelled && t < .7 ? a : b,
@@ -892,7 +916,7 @@ class DryRunPainter extends CustomPainter {
       Color.lerp(_inkOf(a), _inkOf(b), tint)!,
       _mix(_colors.opacity(a.tone), _colors.opacity(b.tone), tint),
       line: _mix(_lineOf(a.tone), _lineOf(b.tone), tint),
-      weight: _weightOf(t < .4 ? a.tone : b.tone),
+      weight: _weightOf(t < (relabelled ? .7 : .4) ? a.tone : b.tone),
       zoom: 1 + pop,
     );
   }
@@ -924,11 +948,13 @@ class DryRunPainter extends CustomPainter {
   _Drawn _leaving(Actor actor, Actor? target, double t) {
     final move = Curves.easeInOutCubic.transform(_part(t, 0, .85));
     final from = Offset(actor.x, actor.y);
+    // Landing on plain text, it keeps its size so its own words still fit.
+    final shape = target?.look == Look.text ? null : target;
     return _Drawn(
       actor,
       target == null ? from : _arc(from, Offset(target.x, target.y), move),
-      target == null ? actor.w : _mix(actor.w, target.w, move),
-      target == null ? actor.h : _mix(actor.h, target.h, move),
+      shape == null ? actor.w : _mix(actor.w, shape.w, move),
+      shape == null ? actor.h : _mix(actor.h, shape.h, move),
       _colors.fill(actor.tone),
       _colors.border(actor.tone),
       _inkOf(actor),
@@ -947,7 +973,8 @@ class DryRunPainter extends CustomPainter {
     final way = to - from;
     if (way.dx.abs() < 1 || way.dy.abs() < 1) return at;
     final side = Offset(-way.dy, way.dx) / way.distance;
-    return at + side * (math.sin(t * math.pi) * 26);
+    final width = math.min(26, way.distance * .2);
+    return at + side * (math.sin(t * math.pi) * width);
   }
 
   Offset _arc(Offset from, Offset to, double t) {
@@ -971,7 +998,9 @@ class DryRunPainter extends CustomPainter {
 
     switch (actor.look) {
       case Look.box || Look.round:
-        final radius = actor.look == Look.round ? rect.shortestSide / 2 : 9.0;
+        final radius = actor.look == Look.round
+            ? rect.shortestSide / 2
+            : math.min(9.0, rect.height * .25);
         final shape = RRect.fromRectAndRadius(rect, Radius.circular(radius));
         canvas.drawRRect(shape, fill(item.fill));
         canvas.drawRRect(shape, stroke(item.border, item.line));
@@ -1035,9 +1064,11 @@ class DryRunPainter extends CustomPainter {
       final old = drawn[a.b];
       if (old != null) {
         final move = Curves.easeInOutCubic.transform(_part(t, .1, .9));
+        // A line that already hangs down has nothing to swing over.
+        final level = (start.center.dy - end.center.dy).abs() < 40;
         target =
             Offset.lerp(old.center, end.center, move)! -
-            Offset(0, math.sin(move * math.pi) * 62);
+            Offset(0, level ? math.sin(move * math.pi) * 62 : 0);
         if (move < .5) end = old;
       }
     }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:reasonmint/app.dart';
 import 'package:reasonmint/data/pilot_lessons.dart';
 import 'package:reasonmint/data/session_repository.dart';
@@ -9,7 +10,7 @@ import 'package:reasonmint/features/essentials/essentials_catalog.dart';
 import 'package:reasonmint/features/essentials/sql_course.dart';
 
 void main() {
-  test('three distinct courses have complete lesson and trace data', () {
+  test('three distinct courses have complete lesson data', () {
     expect(essentialsCourses.map((course) => course.id).toSet(), {
       'sql',
       'backend',
@@ -46,16 +47,6 @@ void main() {
       ]) {
         expect(value, isNotEmpty, reason: lesson.id);
       }
-      expect(lesson.traceInput, isNotEmpty);
-      expect(lesson.trace.length, 3);
-      for (final step in lesson.trace) {
-        expect(step.title, isNotEmpty);
-        expect(step.explanation, isNotEmpty);
-        expect(step.output, isNotEmpty);
-        for (final index in step.active) {
-          expect(index, inInclusiveRange(0, lesson.traceInput.length - 1));
-        }
-      }
     }
   });
 
@@ -78,18 +69,8 @@ void main() {
       expect(lesson.appCode, isNotEmpty);
       expect(lesson.alternative, isNotEmpty);
       expect(lesson.pitfall, isNotEmpty);
-      expect(lesson.traceInput, isNotEmpty);
-      expect(lesson.trace.length, greaterThanOrEqualTo(3));
       expect(lesson.check, isNotEmpty);
       expect(lesson.answer, isNotEmpty);
-      for (final step in lesson.trace) {
-        expect(step.title, isNotEmpty);
-        expect(step.explanation, isNotEmpty);
-        expect(step.output, isNotEmpty);
-        for (final index in step.active) {
-          expect(index, inInclusiveRange(0, lesson.traceInput.length - 1));
-        }
-      }
     }
   });
 
@@ -148,15 +129,16 @@ void main() {
     await tester.tap(find.byKey(const Key('start-course-sql')));
     await tester.pumpAndSettle();
     expect(find.text(sqlLessons.first.concept), findsOneWidget);
-    await tester.tap(find.text('Visual'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('essentials-trace')), findsOneWidget);
-    await tester.tap(find.text('Next'));
-    await tester.pumpAndSettle();
-    expect(
-      find.textContaining(sqlLessons.first.trace[1].title),
-      findsOneWidget,
-    );
+    await tester.tap(find.text('Watch it run'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const Key('dry-run-stage')), findsOneWidget);
+    expect(find.text('Pause'), findsOneWidget);
+    expect(find.text('One table for people'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('An order stores only the 7'), findsOneWidget);
+    // Leaving the animation stops it.
     await tester.tap(find.text('In software'));
     await tester.pumpAndSettle();
     expect(find.text(sqlLessons.first.application), findsOneWidget);
@@ -221,14 +203,11 @@ void main() {
     await tester.tap(find.text('Code'));
     await tester.pumpAndSettle();
     expect(find.textContaining('function handle'), findsOneWidget);
-    await tester.tap(find.text('Visual'));
+    await tester.tap(find.text('Watch'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Next'));
+    await tester.tap(find.byTooltip('Next step'));
     await tester.pumpAndSettle();
-    expect(
-      find.textContaining(backendLessons.first.trace[1].title),
-      findsOneWidget,
-    );
+    expect(find.text('The browser sends a request'), findsOneWidget);
     await tester.ensureVisible(find.text('Check'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Check'));
@@ -271,6 +250,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(frontendLessons.first.application), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await store.close();
+  });
+
+  testWidgets('changing the lesson address changes the animation too', (
+    tester,
+  ) async {
+    final store = PracticeStore();
+    await tester.pumpWidget(
+      ReasonmintApp(store: store, initialLocation: '/essentials/sql/joins'),
+    );
+    await tester.pumpAndSettle();
+    final context = tester.element(find.text('Watch'));
+    GoRouter.of(context).go('/essentials/sql/exists');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Watch'));
+    await tester.pumpAndSettle();
+    expect(find.text('Who has ordered anything?'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await store.close();
   });
