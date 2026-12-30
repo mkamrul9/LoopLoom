@@ -9,14 +9,16 @@ Reasonmint is a coding interview coach for Android and the web. It helps you wor
 ## What you can do
 
 - **Today:** one clear next thing to practice.
-- **Learn:** 18 patterns with animated dry runs and code in C++, Python, JavaScript and TypeScript, plus 53 short lessons on databases, backend and frontend.
-- **Practice:** eight paths, from three warm-ups to all 300 problems. Each problem is three steps: understand, plan, code. Add a dry run and reflection if you want more.
+- **Learn:** 18 patterns with animated dry runs and code in C++, Python, JavaScript and TypeScript. Watch, or guess each step before you see it.
+- **Practice:** eight paths, from three warm-ups to all 300 problems. Each problem is three steps: understand, plan, code. Switch to five to add a hand trace and a look back.
 - **Progress:** attempts, takeaways, and reviews that come back on a schedule.
 - **A coach inside the app:** a small model reads your answer on your device and asks about what's missing. It works offline and never claims your answer is right. [How it works](docs/ON_DEVICE_COACH.md)
+- **An admin panel:** choose what learners see, and write or edit problems without a new release. [How it works](docs/ADMIN.md)
 - **An optional account:** back up your work and use it on any device. [How it works](docs/ACCOUNTS.md)
 
 ## Good to know
 
+- 53 lessons on databases, backend and frontend are finished but hidden in this version. An admin can turn them on.
 - Progress is self-reviewed. The app does not judge code unless you set up the optional [code runner](docs/REFERENCE_RUNNER.md) on your own computer.
 - 34 problems have reference code in all four languages. Full problem statements for the longer paths open on LeetCode, which is not affiliated with this project.
 - 135 of the 300 problems still use general pattern guidance rather than hints written for that problem.
@@ -63,7 +65,9 @@ Useful guides:
 - [UX and visual direction](docs/UX_SPEC.md)
 - [Brand and colours](docs/BRAND.md)
 - [Accounts and sync](docs/ACCOUNTS.md)
+- [Admin panel](docs/ADMIN.md)
 - [The in-app coach](docs/ON_DEVICE_COACH.md)
+- [What helps people learn](docs/LEARNING_RESEARCH.md)
 - [Curriculum: Interview Mastery 300](docs/MASTER_300_CURRICULUM.md)
 - [Local development and backup](docs/LOCAL_DEVELOPMENT.md)
 - [Gemini AI setup and App Check](docs/AI_SETUP.md)

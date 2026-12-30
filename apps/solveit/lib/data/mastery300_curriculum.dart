@@ -119,6 +119,14 @@ MasteryProblemGuide _guide(
   explanation: explanation,
 );
 
+/// Problems that still use their pattern's general hints and explanation.
+final Set<String> generalGuidanceIds = {
+  for (final entry in mastery300Entries)
+    if (entry.lesson.id.startsWith('mastery300-') &&
+        !masteryProblemGuides.containsKey(entry.slug))
+      entry.lesson.id,
+};
+
 /// Original, problem-specific coaching for the first high-priority extension
 /// batch. Remaining challenges still use the family-level scaffold below.
 final masteryProblemGuides = <String, MasteryProblemGuide>{

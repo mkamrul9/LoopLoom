@@ -14,7 +14,7 @@ Freeze when you see a coding problem? Reasonmint helps you work out an approach,
 
 Each problem has three short steps: understand it, plan it, code it. A coach built into the app reads your answer, points out what it can spot, and asks about what's missing. It runs on your phone, so it works offline.
 
-Pick a path that fits: start from the basics, follow Blind 75, prepare for an interview this week, or go through all 300 problems. Learn 18 patterns with step-through visuals, plus short courses on databases, backend and frontend.
+Pick a path that fits: start from the basics, follow Blind 75, prepare for an interview this week, or go through all 300 problems. Learn 18 patterns with animated dry runs, and guess each step before you see it.
 
 Finished problems come back for review so the ideas stick. Write code drafts in C++, Python, JavaScript or TypeScript.
 
@@ -28,7 +28,8 @@ Real Android screens at phone size: Today, a problem with the coach's reply, a p
 
 ## Play Console declarations to verify
 
-- **Data safety:** optional email address, user ID and user-generated content (answers, code, notes) are collected for account management and app functionality, encrypted in transit, and can be deleted. Google sign-in may also share name and photo. Firebase and App Check process device identifiers and integrity signals. Check this against the final build.
+- **Hidden courses:** the first release hides the database, backend and frontend courses. Add them to the description only when they are turned on.
+- **Data safety:** optional email address, user ID and user-generated content (answers, code, notes) are collected for account management and app functionality, encrypted in transit, and can be deleted. Google sign-in may also share name and photo. Firebase and App Check process device identifiers and integrity signals, also for guests, because the app checks for new problems. Check this against the final build.
 - **Account deletion URL:** `https://looploom-coach-2026.web.app/privacy.html#delete-account`
 - **App access:** nothing is locked behind sign-in.
 - No purchases, ads, analytics or public code judge.

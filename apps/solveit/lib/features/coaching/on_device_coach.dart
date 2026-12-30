@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../domain/lesson.dart';
+import 'time_cost.dart';
 
 /// One label with the model's probability for it.
 typedef Reading = ({String label, double confidence});
@@ -204,11 +205,19 @@ class _Head {
 
 /// What the coach noticed in one saved answer. Never a verdict.
 class CoachNotes {
-  const CoachNotes({required this.points, required this.question, this.remark});
+  const CoachNotes({
+    required this.points,
+    required this.question,
+    this.remark,
+    this.cost,
+  });
 
   /// Parts a good answer has at this step, and whether each was noticed.
   final List<({String label, bool noticed})> points;
   final String? remark;
+
+  /// The learner's stated time compared with the written solution.
+  final String? cost;
   final String question;
 }
 
@@ -344,6 +353,8 @@ CoachNotes coachNotes({
       }
     }
   }
+  final claimed = claimedTime(answer);
+  if (claimed != null) found.add('complexity');
   final lessonTechnique = techniqueForPattern(lesson.pattern);
   String? remark;
   if (stage == CoachingStage.approach && techniques.isNotEmpty) {
@@ -367,6 +378,9 @@ CoachNotes coachNotes({
         (label: _partLabels[part]!, noticed: found.contains(part)),
     ],
     remark: remark,
+    cost: stage == CoachingStage.understand
+        ? null
+        : compareTime(claimed, solutionTime(lesson.explanation)),
     question: switch (missing) {
       null => 'What would you say if an interviewer asked, “Are you sure?”',
       'reason' when stage == CoachingStage.approach =>

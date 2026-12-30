@@ -302,6 +302,59 @@ class DryRunPlayer extends ChangeNotifier {
   bool _closed = false;
   int _index = 0;
   double _speed = speeds.first;
+  bool _guessing = false, _asking = false;
+  bool? _lastGuess;
+  int _asked = 0, _right = 0;
+
+  /// Stops before each step and asks what comes next. Watching teaches less
+  /// than predicting.
+  bool get guessing => _guessing;
+  bool get asking => _asking;
+
+  /// Whether the guess that led to this step was right.
+  bool? get lastGuess => _lastGuess;
+  int get asked => _asked;
+  int get right => _right;
+  late final bool canGuess =
+      run.steps.map((step) => step.title).toSet().length >= 4;
+
+  void setGuessing(bool on) {
+    _guessing = on;
+    _asked = _right = 0;
+    _lastGuess = null;
+    _asking = false;
+    pause();
+  }
+
+  /// The next step's title among two others from the same run, near ones first.
+  List<String> get choices {
+    final answer = run.steps[_index + 1].title;
+    final others =
+        [
+              for (final (i, step) in run.steps.indexed)
+                (distance: (i - _index - 1).abs(), title: step.title),
+            ]
+            .where(
+              (item) => item.title != answer && item.title != current.title,
+            )
+            .toList()
+          ..sort((a, b) => a.distance.compareTo(b.distance));
+    return [...others.map((item) => item.title).toSet().take(2)]
+      ..insert((_index * 2 + answer.length) % 3, answer);
+  }
+
+  void guess(String title) {
+    if (!_asking) return;
+    final correct = title == run.steps[_index + 1].title;
+    _asked++;
+    if (correct) _right++;
+    _jump(_index + 1);
+    _lastGuess = correct;
+    notifyListeners();
+  }
+
+  /// Moves on without a guess.
+  void showNext() => _jump(_index + 1);
 
   Animation<double> get position => _motion;
   int get index => _index;
@@ -312,6 +365,11 @@ class DryRunPlayer extends ChangeNotifier {
   DryRunStep get current => run.steps[_index];
 
   void play() {
+    if (_guessing) {
+      if (!atEnd) return next();
+      _asked = _right = 0;
+      return _jump(0);
+    }
     if (_playing) return pause();
     if (atEnd) {
       _index = 0;
@@ -327,6 +385,7 @@ class DryRunPlayer extends ChangeNotifier {
 
   /// Starts from the beginning, leaving time to read the first step.
   void start() {
+    _guessing = _asking = false;
     _index = 0;
     _motion.value = 0;
     _playing = true;
@@ -342,10 +401,18 @@ class DryRunPlayer extends ChangeNotifier {
     notifyListeners();
   }
 
-  void next() => _jump(_index + 1);
+  void next() {
+    if (!_guessing || _asking || atEnd) return _jump(_index + 1);
+    _asking = true;
+    _lastGuess = null;
+    notifyListeners();
+  }
+
   void back() => _jump(_index - 1);
 
   void _jump(int target) {
+    _asking = false;
+    _lastGuess = null;
     _hold?.cancel();
     _playing = false;
     _index = target.clamp(0, last);
@@ -354,6 +421,8 @@ class DryRunPlayer extends ChangeNotifier {
   }
 
   void scrub(double value) {
+    _asking = false;
+    _lastGuess = null;
     _hold?.cancel();
     _playing = false;
     _motion.value = value;
@@ -436,7 +505,10 @@ class DryRunView extends StatefulWidget {
     this.codeTitle = 'Python line running',
   });
   final DryRunPlayer player;
-  final String code, codeTitle;
+
+  /// Leave empty when the run has no code to follow.
+  final String code;
+  final String codeTitle;
 
   @override
   State<DryRunView> createState() => _DryRunViewState();
@@ -462,36 +534,101 @@ class _DryRunViewState extends State<DryRunView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Step ${widget.player.index + 1} of ${widget.player.last + 1}',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: context.palette.muted,
-                    ),
-                  ),
+                  _progress(context),
                   const SizedBox(height: 2),
-                  Text(
-                    step.title,
-                    style: const TextStyle(
-                      fontSize: 19,
-                      fontWeight: FontWeight.w600,
+                  if (widget.player.asking)
+                    ..._question()
+                  else ...[
+                    if (widget.player.lastGuess case final right?)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(
+                          right
+                              ? 'Yes, that’s next.'
+                              : 'Not this time. Here is what happens:',
+                          key: const Key('guess-result'),
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: right
+                                ? context.palette.accent
+                                : context.palette.muted,
+                          ),
+                        ),
+                      ),
+                    Text(
+                      step.title,
+                      style: const TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    step.note,
-                    style: const TextStyle(fontSize: 16, height: 1.5),
-                  ),
+                    const SizedBox(height: 4),
+                    Text(
+                      step.note,
+                      style: const TextStyle(fontSize: 16, height: 1.5),
+                    ),
+                  ],
                 ],
               ),
             ),
           ),
-          const SizedBox(height: 10),
-          _code(context, step),
+          if (widget.code.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            // The running line would give the answer away.
+            if (!widget.player.asking) _code(context, step),
+          ],
         ],
       );
     },
   );
+
+  Widget _progress(BuildContext context) {
+    final player = widget.player;
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            player.guessing && player.asked > 0
+                ? 'Step ${player.index + 1} of ${player.last + 1} · ${player.right} of ${player.asked} right'
+                : 'Step ${player.index + 1} of ${player.last + 1}',
+            style: TextStyle(fontSize: 13, color: context.palette.muted),
+          ),
+        ),
+        if (player.canGuess)
+          TextButton(
+            key: const Key('guess-steps'),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              visualDensity: VisualDensity.compact,
+            ),
+            onPressed: () => player.setGuessing(!player.guessing),
+            child: Text(player.guessing ? 'Just watch' : 'Guess each step'),
+          ),
+      ],
+    );
+  }
+
+  List<Widget> _question() => [
+    const Text(
+      'What happens next?',
+      style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
+    ),
+    const SizedBox(height: 8),
+    for (final choice in widget.player.choices)
+      Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: SizedBox(
+          width: double.infinity,
+          child: OutlinedButton(
+            style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
+            onPressed: () => widget.player.guess(choice),
+            child: Text(choice),
+          ),
+        ),
+      ),
+    TextButton(onPressed: widget.player.showNext, child: const Text('Show me')),
+  ];
 
   Widget _stage(BuildContext context) {
     final run = widget.player.run;
@@ -707,7 +844,9 @@ class DryRunControls extends StatelessWidget {
               FilledButton.icon(
                 onPressed: player.play,
                 icon: Icon(
-                  player.playing
+                  player.guessing && !player.atEnd
+                      ? Icons.arrow_forward
+                      : player.playing
                       ? Icons.pause
                       : player.atEnd
                       ? Icons.replay
@@ -715,7 +854,9 @@ class DryRunControls extends StatelessWidget {
                   size: 22,
                 ),
                 label: Text(
-                  player.playing
+                  player.guessing && !player.atEnd
+                      ? 'Next'
+                      : player.playing
                       ? 'Pause'
                       : player.atEnd
                       ? 'Replay'

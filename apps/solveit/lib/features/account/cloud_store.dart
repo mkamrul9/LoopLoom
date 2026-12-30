@@ -31,15 +31,20 @@ abstract interface class CloudStore {
   Future<void> deleteAll(String userId);
 }
 
-class FirestoreCloudStore implements CloudStore {
-  FirestoreCloudStore() {
-    // The local workbook is already the offline copy.
-    _db.settings = const Settings(persistenceEnabled: false);
-    if (FirebaseRuntimeConfig.usesLocalFirebase) {
-      _db.useFirestoreEmulator('127.0.0.1', 8181);
-    }
+/// The one connection used for learners' work and the problem catalog. Its
+/// settings can only be chosen before first use. Needs Firebase started.
+final FirebaseFirestore sharedFirestore = () {
+  final db = FirebaseFirestore.instance;
+  // The local workbook is already the offline copy.
+  db.settings = const Settings(persistenceEnabled: false);
+  if (FirebaseRuntimeConfig.usesLocalFirebase) {
+    db.useFirestoreEmulator('127.0.0.1', 8181);
   }
-  final _db = FirebaseFirestore.instance;
+  return db;
+}();
+
+class FirestoreCloudStore implements CloudStore {
+  final _db = sharedFirestore;
   static const _timeout = Duration(seconds: 20);
 
   CollectionReference<Map<String, dynamic>> _attempts(String userId) =>

@@ -5,6 +5,7 @@ import '../domain/learner_preferences.dart';
 import '../domain/lesson.dart';
 import '../features/account/account_controller.dart';
 import '../features/account/account_screen.dart';
+import '../features/admin/admin_screen.dart';
 import '../features/coaching/session_controller.dart';
 import '../features/coaching/firebase_ai_coach_provider.dart';
 import '../features/coaching/reference_runner.dart';
@@ -457,6 +458,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return [
       if (account != null) ...[
         _accountTile(account),
+        if (account.isAdmin) ...[
+          const SizedBox(height: 9),
+          Card(
+            margin: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            child: ListTile(
+              key: const Key('open-admin'),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 5,
+              ),
+              leading: Icon(
+                Icons.admin_panel_settings_outlined,
+                color: context.palette.accent,
+              ),
+              title: const Text(
+                'Admin',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+              subtitle: const Text('Choose what learners see'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => AdminScreen(store: store),
+                ),
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 20),
       ],
       _settingsTile(

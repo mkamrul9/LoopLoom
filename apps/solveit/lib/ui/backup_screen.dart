@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../data/lesson_catalog.dart';
 import 'readable_surface.dart';
 import '../features/coaching/session_controller.dart';
 import 'backup_file_transfer.dart';
@@ -152,7 +151,10 @@ class _BackupScreenState extends State<BackupScreen> {
 
   void reviewBackup() {
     try {
-      final checked = widget.store.inspectBackup(input.text, allLessons);
+      final checked = widget.store.inspectBackup(
+        input.text,
+        widget.store.lessons,
+      );
       setState(() {
         plan = checked;
         restoreStudyPreferences = false;
@@ -178,7 +180,7 @@ class _BackupScreenState extends State<BackupScreen> {
     try {
       final result = await widget.store.importBackup(
         checked,
-        allLessons,
+        widget.store.lessons,
         restoreStudyPreferences: restoreStudyPreferences,
       );
       if (mounted) {

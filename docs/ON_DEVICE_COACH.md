@@ -4,6 +4,8 @@ A small text model ships inside the app (`apps/solveit/assets/coach/model.bin`, 
 
 It reads an answer, says which parts it can spot (for example the input, the output, the technique or the cost), and asks one question about what is missing. Questions come from written lesson content. It does not write free text, does not judge whether an answer is right, and never blocks the next step.
 
+It also compares the time cost the learner states, like O(n²), with the cost in the written solution, and asks a question when they differ. This is plain text matching, not the model. It stays quiet when either cost is unclear or uses more than one variable.
+
 **How it is made:** the word vectors of `minishlab/potion-base-2M` (MIT) are reduced and quantised, then small classifiers are trained on written examples plus lesson text. See `services/on_device_coach/`.
 
 **Measured with 4-fold cross-validation** (each fold is tested on examples it did not train on):

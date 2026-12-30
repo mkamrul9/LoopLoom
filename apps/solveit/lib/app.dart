@@ -1,16 +1,15 @@
 import 'dart:async';
+import 'dart:math' show max;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'data/blind75_curriculum.dart';
 import 'data/code_specs.dart';
 import 'data/daily_practice_plan.dart';
-import 'data/lesson_catalog.dart';
 import 'data/mastery300_curriculum.dart';
-import 'data/pilot_lessons.dart';
-import 'data/interview_lessons.dart';
+import 'data/catalog.dart';
+import 'data/practice_paths.dart';
 import 'data/interview_sprints.dart';
-import 'data/faang_roadmap.dart';
 import 'data/path_recommendation.dart';
 import 'data/sprint_references.dart';
 import 'domain/learner_preferences.dart';
@@ -20,6 +19,8 @@ import 'features/coaching/practice_screen.dart';
 import 'features/coaching/session_controller.dart';
 import 'features/account/account_controller.dart';
 import 'features/account/account_screen.dart';
+import 'features/admin/admin_screen.dart';
+import 'features/catalog/catalog_service.dart';
 import 'features/coaching/firebase_runtime_config.dart';
 import 'features/essentials/software_essentials.dart';
 import 'features/essentials/shop_lab.dart';
@@ -79,7 +80,8 @@ class ReasonmintApp extends StatefulWidget {
   State<ReasonmintApp> createState() => _ReasonmintAppState();
 }
 
-class _ReasonmintAppState extends State<ReasonmintApp> {
+class _ReasonmintAppState extends State<ReasonmintApp>
+    with WidgetsBindingObserver {
   ThemeMode _themeMode = ThemeMode.system;
   PracticeStore? _observedStore;
   PracticeStore? _routerStore;
@@ -101,14 +103,26 @@ class _ReasonmintAppState extends State<ReasonmintApp> {
     _account =
         widget.createAccount?.call(store) ??
         (FirebaseRuntimeConfig.isConfigured
-            ? AccountController(store: store)
+            ? AccountController(
+                store: store,
+                checkAdmin: const FirestoreCatalog().isAdmin,
+              )
             : null);
     _themeMode = _modeFor(store.preferences.appearance);
     store.addListener(_syncTheme);
     if (previousStore != null) {
       previousStore.dispose();
     }
+    // Practice never waits for this. A newer catalog appears when it arrives.
+    unawaited(store.content.refresh());
     if (mounted) setState(() {});
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_observedStore?.content.refresh());
+    }
   }
 
   GoRouter _routerFor(PracticeStore store) {
@@ -133,11 +147,11 @@ class _ReasonmintAppState extends State<ReasonmintApp> {
       path: 'problem/:lessonId',
       name: name,
       pageBuilder: (context, state) {
-        final lessonId = state.pathParameters['lessonId'];
-        final lesson = allLessons
-            .where((item) => item.id == lessonId)
-            .firstOrNull;
-        if (lesson == null) {
+        final lesson = store.catalog.lesson(state.pathParameters['lessonId']);
+        // A hidden problem still opens for someone who has work on it.
+        if (lesson == null ||
+            (!store.catalog.showsProblem(lesson.id) &&
+                !store.sessions.any((item) => item.lesson.id == lesson.id))) {
           return _studyPage<void>(state, const _RouteNotFound());
         }
         final attemptId = state.uri.queryParameters['attempt'];
@@ -224,11 +238,19 @@ class _ReasonmintAppState extends State<ReasonmintApp> {
             ),
             GoRoute(
               path: '/patterns',
+              redirect: (_, state) =>
+                  store.catalog.shows(CatalogKey.patterns) ||
+                      state.uri.path != '/patterns'
+                  ? null
+                  : store.catalog.shows(CatalogKey.courses)
+                  ? '/essentials'
+                  : '/learn',
               builder: (_, _) => const SizedBox.shrink(),
               routes: [practiceRoute(practiceNames[1])],
             ),
             GoRoute(
               path: '/essentials',
+              redirect: (_, state) => _coursesRedirect(store, state.uri),
               builder: (_, _) => const SizedBox.shrink(),
               routes: [
                 practiceRoute(practiceNames[2]),
@@ -357,8 +379,17 @@ class _ReasonmintAppState extends State<ReasonmintApp> {
               routes: [practiceRoute(practiceNames[4])],
             ),
             GoRoute(
+              path: '/admin',
+              name: 'admin',
+              redirect: (_, _) => _account == null ? '/settings' : null,
+              pageBuilder: (_, state) =>
+                  _studyPage<void>(state, AdminScreen(store: store)),
+            ),
+            GoRoute(
               path: '/diagnostic',
               name: 'diagnostic',
+              redirect: (_, _) =>
+                  store.catalog.shows(CatalogKey.check) ? null : '/learn',
               pageBuilder: (_, state) => _studyPage<Lesson>(
                 state,
                 InterviewDiagnosticScreen(store: store),
@@ -409,6 +440,25 @@ class _ReasonmintAppState extends State<ReasonmintApp> {
     return _router!;
   }
 
+  /// Sends links to hidden courses back to something visible.
+  String? _coursesRedirect(PracticeStore store, Uri uri) {
+    final catalog = store.catalog;
+    final parts = uri.pathSegments;
+    if (parts.contains('problem')) return null;
+    final visible =
+        catalog.shows(CatalogKey.courses) &&
+        switch (parts) {
+          [_, 'lab', ...] => catalog.showsCourse('lab'),
+          [_, 'sql', ...] => catalog.showsCourse('sql'),
+          [_, 'course' || 'engineering', final id, ...] => catalog.showsCourse(
+            id,
+          ),
+          _ => true,
+        };
+    if (visible) return null;
+    return catalog.shows(CatalogKey.patterns) ? '/patterns' : '/learn';
+  }
+
   void _syncTheme() {
     final store = _observedStore;
     if (store == null) return;
@@ -419,6 +469,7 @@ class _ReasonmintAppState extends State<ReasonmintApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final store = widget.store;
     if (store != null) _observeStore(store);
   }
@@ -447,6 +498,7 @@ class _ReasonmintAppState extends State<ReasonmintApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _account?.dispose();
     _observedStore?.removeListener(_syncTheme);
     _router?.dispose();
@@ -551,7 +603,9 @@ class _LearningHomeState extends State<LearningHome> {
   late final TextEditingController _historySearchController;
   int selected = 0;
   // Read live: setup, settings and sync can all change it.
-  int get track => store.preferences.selectedTrack;
+  Catalog get catalog => store.catalog;
+  PracticePath get _path => catalog.path(store.preferences.selectedTrack);
+  int get track => _path.index;
   String blindQuery = '';
   String blindDifficulty = 'All';
   String curriculumProgressFilter = 'All progress';
@@ -577,18 +631,7 @@ class _LearningHomeState extends State<LearningHome> {
     }
   }
 
-  List<Lesson> get trackLessons => _lessonsFor(track);
-
-  List<Lesson> _lessonsFor(int index) => switch (index) {
-    0 => pilotLessons,
-    1 => interviewLessons,
-    2 => starter30Lessons,
-    3 => blind75Lessons,
-    4 => mastery300Lessons,
-    5 => oneWeekInterviewSprint.lessons,
-    6 => lastDayInterviewSprint.lessons,
-    _ => faangStyleRoadmap.lessons,
-  };
+  List<Lesson> get trackLessons => catalog.pathLessons(track);
 
   bool _hasCodeAndCases(Lesson lesson) =>
       sprintReferences.containsKey(lesson.id) &&
@@ -691,18 +734,7 @@ class _LearningHomeState extends State<LearningHome> {
     return attempts.isEmpty ? 'Start' : 'Resume';
   }
 
-  static final _paths = <(int, String, String)>[
-    (0, 'Warm-ups', 'New to this? Start with three short problems.'),
-    (2, 'Starter 30', 'Easy start, then the most common patterns.'),
-    (3, 'Blind 75', 'The classic interview list, grouped by pattern.'),
-    (5, 'One-week plan', 'Interview soon? The essentials in seven days.'),
-    (6, 'Last-day review', 'Seven problems for the day before.'),
-    (7, 'Big-tech prep', 'Eight topic blocks for larger-company interviews.'),
-    (1, 'Intermediate', 'Original problems for each core pattern.'),
-    (4, 'All 300', 'Everything, from core patterns to advanced.'),
-  ];
-
-  String get _pathName => _paths.firstWhere((path) => path.$1 == track).$2;
+  String get _pathName => _path.name;
 
   Future<void> _choosePath() async {
     final choice = await showModalBottomSheet<int>(
@@ -732,7 +764,8 @@ class _LearningHomeState extends State<LearningHome> {
                 style: TextStyle(color: sheetContext.palette.muted),
               ),
             ),
-            for (final (index, name, description) in _paths)
+            for (final PracticePath(:index, :name, :description)
+                in catalog.paths)
               ListTile(
                 key: Key('path-$index'),
                 selected: index == track,
@@ -751,7 +784,7 @@ class _LearningHomeState extends State<LearningHome> {
                 subtitle: Text(description),
                 trailing: index == track
                     ? const Icon(Icons.check)
-                    : Text('${_lessonsFor(index).length}'),
+                    : Text('${catalog.pathLessons(index).length}'),
                 onTap: () => Navigator.pop(sheetContext, index),
               ),
           ],
@@ -855,13 +888,15 @@ class _LearningHomeState extends State<LearningHome> {
     ).push(MaterialPageRoute<void>(builder: (_) => screen!));
   }
 
+  Lesson? _practiceFor(PatternLesson pattern) => catalog
+      .entries(
+        mastery300Entries.where((entry) => entry.slug == pattern.problemSlug),
+      )
+      .firstOrNull
+      ?.lesson;
+
   void _openPatternPractice(PatternLesson pattern) {
-    final slug = pattern.problemSlug;
-    if (slug == null) return;
-    final related = mastery300Entries
-        .where((entry) => entry.slug == slug)
-        .firstOrNull;
-    if (related != null) openLesson(related.lesson);
+    if (_practiceFor(pattern) case final lesson?) openLesson(lesson);
   }
 
   void openAttempt(SessionController session) {
@@ -877,16 +912,31 @@ class _LearningHomeState extends State<LearningHome> {
     );
   }
 
-  static const _destinations = <(IconData, IconData, String)>[
-    (Icons.today_outlined, Icons.today, 'Today'),
-    (Icons.menu_book_outlined, Icons.menu_book, 'Learn'),
-    (Icons.edit_outlined, Icons.edit, 'Practice'),
-    (Icons.insights_outlined, Icons.insights, 'Progress'),
-  ];
+  bool get _showsPatterns => catalog.shows(CatalogKey.patterns);
+  bool get _showsCourses => catalog.shows(CatalogKey.courses);
 
   // Patterns (1) and Courses (2) keep their own URLs but share one destination.
-  int get _navIndex => const [0, 1, 1, 2, 3][selected];
-  void _selectDestination(int index) => _selectTab(const [0, 1, 3, 4][index]);
+  List<(IconData, IconData, String, int)> get _destinations => [
+    (Icons.today_outlined, Icons.today, 'Today', 0),
+    if (_showsPatterns || _showsCourses)
+      (
+        Icons.menu_book_outlined,
+        Icons.menu_book,
+        'Learn',
+        _showsPatterns ? 1 : 2,
+      ),
+    (Icons.edit_outlined, Icons.edit, 'Practice', 3),
+    (Icons.insights_outlined, Icons.insights, 'Progress', 4),
+  ];
+
+  int get _navIndex {
+    final wanted = selected == 1 || selected == 2
+        ? (_showsPatterns ? 1 : 2)
+        : selected;
+    return max(0, _destinations.indexWhere((item) => item.$4 == wanted));
+  }
+
+  void _selectDestination(int index) => _selectTab(_destinations[index].$4);
 
   void _selectTab(int value) {
     final onTabSelected = widget.onTabSelected;
@@ -922,8 +972,10 @@ class _LearningHomeState extends State<LearningHome> {
                 const SizedBox(height: 16),
                 _weeklyPracticeCard(),
                 const SizedBox(height: 16),
-                _diagnosticCard(),
-                const SizedBox(height: 16),
+                if (catalog.shows(CatalogKey.check)) ...[
+                  _diagnosticCard(),
+                  const SizedBox(height: 16),
+                ],
                 _reviewPlan(),
               ],
             ),
@@ -954,7 +1006,9 @@ class _LearningHomeState extends State<LearningHome> {
             ),
           )
         : await widget.onOpenOnboarding!();
-    if (mounted && takeCheck == true) await openDiagnostic();
+    if (mounted && takeCheck == true && catalog.shows(CatalogKey.check)) {
+      await openDiagnostic();
+    }
   }
 
   Future<void> toggleSaved(Lesson lesson) async {
@@ -1032,7 +1086,7 @@ class _LearningHomeState extends State<LearningHome> {
                       onDestinationSelected: _selectDestination,
                       labelType: NavigationRailLabelType.all,
                       destinations: [
-                        for (final (icon, active, label) in _destinations)
+                        for (final (icon, active, label, _) in _destinations)
                           NavigationRailDestination(
                             icon: Icon(icon),
                             selectedIcon: Icon(active),
@@ -1067,10 +1121,11 @@ class _LearningHomeState extends State<LearningHome> {
                               child: KeyedSubtree(
                                 key: ValueKey(selected),
                                 child: switch (selected) {
-                                  0 => _today(wide),
-                                  1 || 2 => _learnTab(),
+                                  1 || 2 when _showsPatterns || _showsCourses =>
+                                    _learnTab(),
                                   3 => _practice(),
-                                  _ => _progress(),
+                                  4 => _progress(),
+                                  _ => _today(wide),
                                 },
                               ),
                             ),
@@ -1093,7 +1148,7 @@ class _LearningHomeState extends State<LearningHome> {
                         selectedIndex: _navIndex,
                         onDestinationSelected: _selectDestination,
                         destinations: [
-                          for (final (icon, active, label) in _destinations)
+                          for (final (icon, active, label, _) in _destinations)
                             NavigationDestination(
                               icon: Icon(icon),
                               selectedIcon: Icon(active),
@@ -1139,19 +1194,26 @@ class _LearningHomeState extends State<LearningHome> {
     children: [
       _pageTitle('Learn', 'Short lessons you can use in the next problem.'),
       const SizedBox(height: 18),
-      SegmentedButton<int>(
-        showSelectedIcon: false,
-        segments: const [
-          ButtonSegment(value: 1, label: Text('Patterns')),
-          ButtonSegment(value: 2, label: Text('Courses')),
-        ],
-        selected: {selected},
-        onSelectionChanged: (value) => _selectTab(value.first),
-      ),
-      const SizedBox(height: 22),
-      if (selected == 1)
-        PatternLibrary(onPractice: _openPatternPractice)
-      else
+      if (_showsPatterns && _showsCourses) ...[
+        SegmentedButton<int>(
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(value: 1, label: Text('Patterns')),
+            ButtonSegment(value: 2, label: Text('Courses')),
+          ],
+          selected: {selected},
+          onSelectionChanged: (value) => _selectTab(value.first),
+        ),
+        const SizedBox(height: 22),
+      ],
+      if (_showsPatterns && (selected == 1 || !_showsCourses))
+        PatternLibrary(
+          onPractice: _openPatternPractice,
+          canPractice: (pattern) => _practiceFor(pattern) != null,
+          isShown: (pattern) =>
+              catalog.shows(CatalogKey.pattern(pattern.title)),
+        )
+      else if (_showsCourses)
         SoftwareEssentials(
           store: store,
           onOpenCourse: openEssentialsCourse,
@@ -1211,6 +1273,26 @@ class _LearningHomeState extends State<LearningHome> {
         if (store.saveFailed || store.preferencesSaveFailed) ...[
           const SizedBox(height: 10),
           SaveStatus(store: store),
+        ],
+        if (catalog.announcement.trim().isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Container(
+            key: const Key('announcement'),
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: context.palette.accentWash,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.campaign_outlined, color: context.palette.accent),
+                const SizedBox(width: 12),
+                Expanded(child: Text(catalog.announcement.trim())),
+              ],
+            ),
+          ),
         ],
         const SizedBox(height: 18),
         Container(
@@ -1278,6 +1360,7 @@ class _LearningHomeState extends State<LearningHome> {
           _startingPointCard(),
         ] else if (store.preferences.diagnosticCompletedAt != null &&
             suggestion != null &&
+            catalog.paths.any((path) => path.index == suggestion.trackIndex) &&
             suggestion.trackIndex != track) ...[
           const SizedBox(height: 12),
           _recommendationCard(suggestion),
@@ -1780,17 +1863,19 @@ class _LearningHomeState extends State<LearningHome> {
     );
   }
 
-  Widget _curriculumPath(List<Blind75Entry> entries) {
+  Widget _curriculumPath(List<Blind75Entry> source) {
+    final entries = catalog.entries(source);
+    final whole = identical(source, mastery300Entries);
     final normalizedQuery = blindQuery.trim().toLowerCase();
     final milestoneLimit = switch (masteryMilestone) {
       'Core 75' => 75,
       'Core 150' => 150,
       'Breadth 250' => 250,
       'Mastery 300' => 300,
-      _ => entries.length,
+      _ => null,
     };
     final milestoneEntries = entries.where((entry) {
-      return entries.length != 300 || entry.number <= milestoneLimit;
+      return !whole || milestoneLimit == null || entry.number <= milestoneLimit;
     }).toList();
     final completedIds = store.sessions
         .where((session) => session.stage == CoachingStage.complete)
@@ -1811,7 +1896,7 @@ class _LearningHomeState extends State<LearningHome> {
       curriculumProgressFilter != 'All progress',
       savedOnly,
       codeReadyOnly,
-      entries.length == 300 && masteryMilestone != 'All',
+      whole && masteryMilestone != 'All',
     ].where((on) => on).length;
     final visibleEntries = milestoneEntries.where((entry) {
       final matchesQuery =
@@ -1901,7 +1986,7 @@ class _LearningHomeState extends State<LearningHome> {
                 selected: codeReadyOnly,
                 onSelected: (value) => setState(() => codeReadyOnly = value),
               ),
-              if (entries.length == 300)
+              if (whole)
                 for (final milestone in ['Core 75', 'Core 150', 'Breadth 250'])
                   FilterChip(
                     label: Text(milestone),
@@ -2021,6 +2106,11 @@ class _LearningHomeState extends State<LearningHome> {
     );
   }
 
+  List<Blind75Entry> _entriesFor(InterviewSprintDay day) => catalog.entries([
+    for (final slug in day.slugs)
+      mastery300Entries.firstWhere((entry) => entry.slug == slug),
+  ]);
+
   Widget _interviewSprintPath(InterviewSprint sprint) {
     final completedIds = store.sessions
         .where((session) => session.stage == CoachingStage.complete)
@@ -2032,15 +2122,13 @@ class _LearningHomeState extends State<LearningHome> {
         for (final (dayIndex, day) in sprint.days.indexed)
           Builder(
             builder: (context) {
-              final entries = [
-                for (final slug in day.slugs)
-                  mastery300Entries.firstWhere((entry) => entry.slug == slug),
-              ];
+              final entries = _entriesFor(day);
+              if (entries.isEmpty) return const SizedBox.shrink();
               final startNumber = sprint.days
                   .take(dayIndex)
                   .fold<int>(
                     0,
-                    (count, previous) => count + previous.slugs.length,
+                    (count, previous) => count + _entriesFor(previous).length,
                   );
               final reviewed = entries
                   .where((entry) => completedIds.contains(entry.lesson.id))
@@ -2121,7 +2209,7 @@ class _LearningHomeState extends State<LearningHome> {
                 ],
               ),
               Text(
-                _paths.firstWhere((path) => path.$1 == track).$3,
+                _path.description,
                 style: TextStyle(color: context.palette.muted),
               ),
               const SizedBox(height: 14),
@@ -2140,19 +2228,28 @@ class _LearningHomeState extends State<LearningHome> {
             ],
           ),
         ),
+        if (track != PracticePath.added &&
+            catalog.paths.any((path) => path.index == PracticePath.added)) ...[
+          const SizedBox(height: 8),
+          TextButton.icon(
+            key: const Key('see-added'),
+            onPressed: () => _selectTrack(PracticePath.added),
+            icon: const Icon(Icons.auto_awesome_outlined, size: 20),
+            label: Text(switch (catalog.addedEntries.length) {
+              1 => 'See 1 new problem',
+              final count => 'See $count new problems',
+            }),
+          ),
+        ],
         const SizedBox(height: 18),
         if (track == 3 || track == 4)
           _curriculumPath(track == 3 ? blind75Entries : mastery300Entries)
-        else if (track >= 5)
-          _interviewSprintPath(switch (track) {
-            5 => oneWeekInterviewSprint,
-            6 => lastDayInterviewSprint,
-            _ => faangStyleRoadmap,
-          })
+        else if (PracticePath.sprint(track) case final sprint?)
+          _interviewSprintPath(sprint)
         else
           for (final (index, lesson) in trackLessons.indexed)
             _lessonTile(lesson, index + 1),
-        if (track >= 3) ...[
+        if (track >= 3 && track != PracticePath.added) ...[
           const SizedBox(height: 16),
           Text(
             'Hints and explanations are written by Reasonmint. Full problem statements open on LeetCode, which is not affiliated with us.',
@@ -2436,7 +2533,7 @@ class _LearningHomeState extends State<LearningHome> {
   }
 
   Widget _savedProblems() {
-    final lessons = allLessons.where(store.isSaved).toList();
+    final lessons = catalog.visibleLessons.where(store.isSaved).toList();
     return Card(
       clipBehavior: Clip.antiAlias,
       child: ExpansionTile(
@@ -2499,8 +2596,12 @@ class _ProblemSearchDelegate extends SearchDelegate<Lesson?> {
   Widget _results(BuildContext context) {
     final term = query.trim().toLowerCase();
     final lessons = term.isEmpty
-        ? oneWeekInterviewSprint.lessons.take(8).toList()
-        : allLessons
+        ? (store.catalog.pathLessons(5).isEmpty
+                  ? store.catalog.visibleLessons
+                  : store.catalog.pathLessons(5))
+              .take(8)
+              .toList()
+        : store.catalog.visibleLessons
               .where((lesson) {
                 final searchable = '${lesson.title} ${lesson.pattern}'
                     .toLowerCase();

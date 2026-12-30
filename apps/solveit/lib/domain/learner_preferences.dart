@@ -200,7 +200,7 @@ class LearnerPreferences {
           ? rawMinutes
           : 30,
       aiCoachConsent: json['aiCoachConsent'] == true,
-      selectedTrack: rawTrack is int && rawTrack >= 0 && rawTrack <= 7
+      selectedTrack: rawTrack is int && rawTrack >= 0 && rawTrack <= 8
           ? rawTrack
           : 3,
       targetInterviewDate: parsedDate,

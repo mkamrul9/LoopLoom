@@ -187,7 +187,7 @@ void main() {
     await tester.tap(find.byKey(const Key('start-next')));
     await tester.pumpAndSettle();
     expect(find.text('Step 1 of 3'), findsOneWidget);
-    await _tapVisible(tester, find.byKey(const Key('change-steps')));
+    await _tapVisible(tester, find.text('5 steps'));
     expect(find.text('Step 1 of 5'), findsOneWidget);
     expect(find.text('The problem'), findsOneWidget);
     expect(find.text('Check my answer'), findsOneWidget);

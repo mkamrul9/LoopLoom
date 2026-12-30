@@ -1,10 +1,11 @@
 {
   "private": true,
   "type": "module",
-  "description": "Checks that each learner can only reach their own work.",
+  "description": "Checks that learners reach only their own work and only admins can publish.",
   "scripts": {
     "test": "firebase emulators:exec --config ../../firebase.json --project demo-reasonmint --only firestore \"node --test\"",
-    "test:accounts": "firebase emulators:exec --config ../../firebase.json --project demo-reasonmint --only auth,firestore \"node account-flow.mjs\""
+    "test:accounts": "firebase emulators:exec --config ../../firebase.json --project demo-reasonmint --only auth,firestore \"node account-flow.mjs\"",
+    "test:admin": "firebase emulators:exec --config ../../firebase.json --project demo-reasonmint --only auth,firestore \"node admin-flow.mjs\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.0",

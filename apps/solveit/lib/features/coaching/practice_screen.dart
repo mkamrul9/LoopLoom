@@ -9,6 +9,8 @@ import '../../ui/save_status.dart';
 import '../../ui/takeaway_dialog.dart';
 import '../../ui/code_workspace.dart';
 import '../../ui/readable_surface.dart';
+import '../patterns/dry_run_screen.dart';
+import '../patterns/trace_run.dart';
 import 'firebase_ai_coach_provider.dart';
 import 'on_device_coach.dart';
 import 'session_controller.dart';
@@ -46,10 +48,10 @@ class _PracticeScreenState extends State<PracticeScreen> {
         }),
       );
     }
-    // Start with the short path; the learner can switch before answering.
+    // Start the way they worked last time. They can switch before answering.
     if (session.stepCount == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) session.chooseStepCount(3);
+        if (mounted) session.chooseStepCount(widget.store.stepsFor(session));
       });
     }
   }
@@ -160,6 +162,27 @@ class _PracticeScreenState extends State<PracticeScreen> {
         'Hint ${i + 1}\n${revealed[i].text}',
     ].join('\n\n');
     await _showGuidance('Hints revealed', text);
+  }
+
+  late final _dryRun = dryRunFor(session.lesson);
+
+  Future<void> _watchDryRun(PracticeDryRun item) async {
+    // The problem's own run shows the approach, so the attempt records it.
+    const note = 'You watched the dry run of this problem.';
+    if (item.isOwn &&
+        !session.reviewing &&
+        !session.messages.any((message) => message.text == note)) {
+      session.addOfflineGuidance(note);
+      unawaited(widget.store.flush());
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DryRunScreen(
+          item: item,
+          textScale: widget.store.preferences.textScale,
+        ),
+      ),
+    );
   }
 
   Future<void> _showExampleWalkthrough() async {
@@ -345,10 +368,12 @@ class _PracticeScreenState extends State<PracticeScreen> {
   }
 
   Future<void> _openOfficialChallenge() async {
-    final entry = mastery300ByLessonId[session.lesson.id];
-    if (entry == null) return;
+    final target =
+        mastery300ByLessonId[session.lesson.id]?.challengeUri ??
+        Uri.tryParse(session.lesson.sourceUrl);
+    if (target == null) return;
     final opened = await launchUrl(
-      entry.challengeUri,
+      target,
       mode: LaunchMode.externalApplication,
     );
     if (!opened && mounted) {
@@ -468,11 +493,16 @@ class _PracticeScreenState extends State<PracticeScreen> {
     ),
   );
 
+  List<String> get _edgeCases => session.lesson.edgeCases.isNotEmpty
+      ? session.lesson.edgeCases
+      : sprintReferences[session.lesson.id]?.edgeCases ?? const [];
+
   Widget _problem() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(session.lesson.pattern, style: noteLabel),
-      if (mastery300ByLessonId.containsKey(session.lesson.id)) ...[
+      if (mastery300ByLessonId.containsKey(session.lesson.id) ||
+          session.lesson.sourceUrl.isNotEmpty) ...[
         const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerLeft,
@@ -523,6 +553,24 @@ class _PracticeScreenState extends State<PracticeScreen> {
           ],
         ),
       ),
+      if (_dryRun case final item?) ...[
+        const SizedBox(height: 14),
+        OutlinedButton.icon(
+          key: const Key('watch-dry-run'),
+          onPressed: () => _watchDryRun(item),
+          icon: const Icon(Icons.play_circle_outline, size: 20),
+          label: Text(
+            item.isOwn ? 'Watch the dry run' : 'Watch ${item.title} in action',
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          item.isOwn
+              ? 'This shows the approach. Try your own idea first.'
+              : 'A short animation of the pattern, on a smaller problem.',
+          style: TextStyle(fontSize: 13, color: context.palette.muted),
+        ),
+      ],
       const SizedBox(height: 18),
       Text(
         session.lesson.constraints,
@@ -532,7 +580,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
           height: 1.7,
         ),
       ),
-      if (sprintReferences[session.lesson.id] case final reference?) ...[
+      if (_edgeCases.isNotEmpty) ...[
         const SizedBox(height: 12),
         ExpansionTile(
           tilePadding: EdgeInsets.zero,
@@ -545,7 +593,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
             style: TextStyle(fontSize: 14),
           ),
           children: [
-            for (final edge in reference.edgeCases)
+            for (final edge in _edgeCases)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: Align(
@@ -802,6 +850,10 @@ class _PracticeScreenState extends State<PracticeScreen> {
               const SizedBox(height: 6),
               Text(remark),
             ],
+            if (notes.cost case final cost?) ...[
+              const SizedBox(height: 6),
+              Text(cost, key: const Key('coach-cost')),
+            ],
             const SizedBox(height: 10),
             Text(
               notes.question,
@@ -877,23 +929,29 @@ class _PracticeScreenState extends State<PracticeScreen> {
             ),
           ),
         ),
-        if (!complete && session.canChangeStepCount)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              key: const Key('change-steps'),
-              style: TextButton.styleFrom(padding: EdgeInsets.zero),
-              onPressed: () {
-                session.chooseStepCount(steps.length == 3 ? 5 : 3);
-                unawaited(widget.store.flush());
-              },
-              child: Text(
-                steps.length == 3
-                    ? 'Add a dry run and reflection'
-                    : 'Use the short version',
-              ),
-            ),
+        if (!complete && session.canChangeStepCount) ...[
+          const SizedBox(height: 14),
+          SegmentedButton<int>(
+            key: const Key('change-steps'),
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: 3, label: Text('3 steps')),
+              ButtonSegment(value: 5, label: Text('5 steps')),
+            ],
+            selected: {steps.length},
+            onSelectionChanged: (value) {
+              session.chooseStepCount(value.first);
+              unawaited(widget.store.flush());
+            },
           ),
+          const SizedBox(height: 6),
+          Text(
+            steps.length == 3
+                ? 'Understand, approach, code.'
+                : 'Adds a hand trace before coding and a look back after.',
+            style: TextStyle(fontSize: 13, color: context.palette.muted),
+          ),
+        ],
         const SizedBox(height: 14),
         Container(
           key: questionKey,

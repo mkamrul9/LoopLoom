@@ -2,12 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:reasonmint/app.dart';
+import 'package:reasonmint/data/catalog.dart';
 import 'package:reasonmint/data/pilot_lessons.dart';
 import 'package:reasonmint/data/session_repository.dart';
+import 'package:reasonmint/features/catalog/catalog_controller.dart';
 import 'package:reasonmint/features/coaching/session_controller.dart';
 import 'package:reasonmint/features/essentials/engineering_course.dart';
 import 'package:reasonmint/features/essentials/essentials_catalog.dart';
 import 'package:reasonmint/features/essentials/sql_course.dart';
+
+CatalogController _allVisible() =>
+    CatalogController(initial: Catalog(hidden: const {}));
 
 void main() {
   test('three distinct courses have complete lesson data', () {
@@ -117,7 +122,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final store = PracticeStore();
+    final store = PracticeStore(catalog: _allVisible());
     await tester.pumpWidget(ReasonmintApp(store: store));
     await tester.tap(find.text('Learn'));
     await tester.pumpAndSettle();
@@ -180,7 +185,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final store = PracticeStore();
+    final store = PracticeStore(catalog: _allVisible());
     await tester.pumpWidget(ReasonmintApp(store: store));
     await tester.tap(find.text('Learn'));
     await tester.pumpAndSettle();
@@ -234,7 +239,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final store = PracticeStore();
+    final store = PracticeStore(catalog: _allVisible());
     await tester.pumpWidget(
       ReasonmintApp(
         store: store,
@@ -257,7 +262,7 @@ void main() {
   testWidgets('changing the lesson address changes the animation too', (
     tester,
   ) async {
-    final store = PracticeStore();
+    final store = PracticeStore(catalog: _allVisible());
     await tester.pumpWidget(
       ReasonmintApp(store: store, initialLocation: '/essentials/sql/joins'),
     );
@@ -277,7 +282,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final store = PracticeStore();
+    final store = PracticeStore(catalog: _allVisible());
     await tester.pumpWidget(ReasonmintApp(store: store));
     await tester.tap(find.text('Learn'));
     await tester.pumpAndSettle();

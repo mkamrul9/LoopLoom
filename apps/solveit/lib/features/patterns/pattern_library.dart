@@ -237,9 +237,49 @@ const patternLessons = <PatternLesson>[
   ...extraPatternLessons,
 ];
 
+/// The lesson that shows the idea behind a problem's pattern name, or null
+/// when none of them fits.
+PatternLesson? patternLessonFor(String pattern) {
+  const keys = [
+    ('trie', 'Tries'),
+    ('linked', 'Linked lists'),
+    ('window', 'Sliding window'),
+    ('two pointer', 'Two pointers'),
+    ('binary search', 'Binary search'),
+    ('stack', 'Stacks'),
+    ('tree', 'Trees'),
+    ('heap', 'Heaps'),
+    ('backtrack', 'Backtracking'),
+    ('interval', 'Intervals'),
+    ('graph', 'Graphs'),
+    ('grid', 'Graphs'),
+    ('dynamic', '1-D dynamic programming'),
+    ('greedy', 'Greedy'),
+    ('bit', 'Bit manipulation'),
+    ('hash', 'Arrays & hashing'),
+    ('map', 'Arrays & hashing'),
+    ('frequency', 'Arrays & hashing'),
+  ];
+  final name = pattern.toLowerCase();
+  final category = patternLearningFamilies.contains(pattern)
+      ? pattern
+      : keys.where((key) => name.contains(key.$1)).firstOrNull?.$2;
+  return patternLessons
+      .where((lesson) => lesson.category == category)
+      .firstOrNull;
+}
+
 class PatternLibrary extends StatefulWidget {
-  const PatternLibrary({super.key, this.onPractice});
+  const PatternLibrary({
+    super.key,
+    this.onPractice,
+    this.canPractice,
+    this.isShown,
+  });
   final ValueChanged<PatternLesson>? onPractice;
+
+  /// Leave out to allow every pattern.
+  final bool Function(PatternLesson)? canPractice, isShown;
 
   @override
   State<PatternLibrary> createState() => _PatternLibraryState();
@@ -261,10 +301,11 @@ class _PatternLibraryState extends State<PatternLibrary> {
     final shown = patternLessons
         .where(
           (lesson) =>
-              query.isEmpty ||
-              '${lesson.category} ${lesson.title} ${lesson.cue}'
-                  .toLowerCase()
-                  .contains(query),
+              (widget.isShown?.call(lesson) ?? true) &&
+              (query.isEmpty ||
+                  '${lesson.category} ${lesson.title} ${lesson.cue}'
+                      .toLowerCase()
+                      .contains(query)),
         )
         .toList();
     return Column(
@@ -312,7 +353,10 @@ class _PatternLibraryState extends State<PatternLibrary> {
                             MaterialPageRoute<void>(
                               builder: (_) => PatternLessonScreen(
                                 lesson: pattern,
-                                onPractice: widget.onPractice,
+                                onPractice:
+                                    widget.canPractice?.call(pattern) ?? true
+                                    ? widget.onPractice
+                                    : null,
                               ),
                             ),
                           );

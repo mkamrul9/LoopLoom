@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reasonmint/app.dart';
+import 'package:reasonmint/data/catalog.dart';
 import 'package:reasonmint/data/pilot_lessons.dart';
 import 'package:reasonmint/data/session_repository.dart';
+import 'package:reasonmint/features/catalog/catalog_controller.dart';
 import 'package:reasonmint/features/coaching/session_controller.dart';
 import 'package:reasonmint/features/essentials/shop_lab.dart';
 
@@ -31,7 +33,11 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final repository = MemorySessionRepository();
-    final store = await PracticeStore.load(repository, pilotLessons);
+    final store = await PracticeStore.load(
+      repository,
+      pilotLessons,
+      catalog: CatalogController(initial: Catalog(hidden: const {})),
+    );
     await tester.pumpWidget(ReasonmintApp(store: store));
     await tester.tap(find.text('Learn'));
     await tester.pumpAndSettle();
@@ -66,7 +72,11 @@ void main() {
     expect(find.text('Protect product stock'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await store.close();
-    final restored = await PracticeStore.load(repository, pilotLessons);
+    final restored = await PracticeStore.load(
+      repository,
+      pilotLessons,
+      catalog: CatalogController(initial: Catalog(hidden: const {})),
+    );
     expect(
       restored.preferences.completedEssentialsLessonIds,
       contains(shopLabSteps.first.id),

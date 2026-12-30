@@ -27,38 +27,41 @@ class SoftwareEssentials extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final course in essentialsCourses) ...[
+        for (final course in essentialsCourses.where(
+          (course) => store.catalog.showsCourse(course.id),
+        )) ...[
           _courseCard(context, course, completed),
           const SizedBox(height: 14),
         ],
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Project', style: noteLabel),
-                const SizedBox(height: 9),
-                const Text(
-                  'Build a small shop',
-                  style: TextStyle(fontSize: 23, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 7),
-                const Text(
-                  'Nine short decisions that connect the database, the API and the page.',
-                  style: TextStyle(fontSize: 16, height: 1.5),
-                ),
-                const SizedBox(height: 14),
-                OutlinedButton.icon(
-                  key: const Key('open-shop-lab'),
-                  onPressed: onOpenLab,
-                  icon: const Icon(Icons.construction_outlined),
-                  label: const Text('Open project lab'),
-                ),
-              ],
+        if (store.catalog.showsCourse('lab'))
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Project', style: noteLabel),
+                  const SizedBox(height: 9),
+                  const Text(
+                    'Build a small shop',
+                    style: TextStyle(fontSize: 23, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 7),
+                  const Text(
+                    'Nine short decisions that connect the database, the API and the page.',
+                    style: TextStyle(fontSize: 16, height: 1.5),
+                  ),
+                  const SizedBox(height: 14),
+                  OutlinedButton.icon(
+                    key: const Key('open-shop-lab'),
+                    onPressed: onOpenLab,
+                    icon: const Icon(Icons.construction_outlined),
+                    label: const Text('Open project lab'),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
       ],
     );
   }

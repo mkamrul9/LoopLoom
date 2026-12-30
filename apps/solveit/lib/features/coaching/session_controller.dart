@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
+import '../../data/catalog.dart';
 import '../../data/session_repository.dart';
 import '../../domain/lesson.dart';
 import '../../domain/learner_preferences.dart';
@@ -9,6 +10,7 @@ import '../../data/code_specs.dart';
 import '../../data/blind75_curriculum.dart';
 import '../../data/mastery300_curriculum.dart';
 import '../../data/sprint_references.dart';
+import '../catalog/catalog_controller.dart';
 import 'coach_provider.dart';
 
 enum MessageKind {
@@ -160,6 +162,7 @@ class SessionController extends ChangeNotifier {
       hintsUsed > 0 || solutionRevealed || aiReviews > 0 || offlineGuidance > 0;
   bool get verifiedSolved => false;
   String get starter =>
+      lesson.starters[_language] ??
       codeSpecs[lesson.id]?.starter(_language) ??
       mastery300ByLessonId[lesson.id]?.starter(_language) ??
       blind75ByLessonId[lesson.id]?.starter(_language) ??
@@ -433,7 +436,7 @@ class SessionController extends ChangeNotifier {
         (json['attemptNumber'] as int) < 1 ||
         json['hintsUsed'] is! int ||
         (json['hintsUsed'] as int) < 0 ||
-        (json['hintsUsed'] as int) > lesson.hints.length ||
+        (json['hintsUsed'] as int) > 100 ||
         json['aiReviews'] is! int ||
         (json['aiReviews'] as int) < 0 ||
         (json.containsKey('offlineGuidance') &&
@@ -479,7 +482,8 @@ class SessionController extends ChangeNotifier {
     session._checkpointReady = _boolean(json, 'checkpointReady');
     session._solutionRevealed = _boolean(json, 'solutionRevealed');
     session._focusView = _boolean(json, 'focusView');
-    session._hintsUsed = json['hintsUsed'] as int;
+    // An edit to the problem may have removed a hint since.
+    session._hintsUsed = min(json['hintsUsed'] as int, lesson.hints.length);
     session._aiReviews = json['aiReviews'] as int;
     session._offlineGuidance = json['offlineGuidance'] as int? ?? 0;
     for (final entry in _map(json['drafts']).entries) {
@@ -564,10 +568,21 @@ class ReviewAssignment {
 }
 
 class PracticeStore extends ChangeNotifier {
-  PracticeStore({SessionRepository? repository, CoachProvider? coach})
-    : repository = repository ?? MemorySessionRepository(),
-      coach = coach ?? const DisabledCoach();
+  PracticeStore({
+    SessionRepository? repository,
+    CoachProvider? coach,
+    CatalogController? catalog,
+  }) : repository = repository ?? MemorySessionRepository(),
+       coach = coach ?? const DisabledCoach(),
+       content = catalog ?? CatalogController() {
+    content.addListener(_contentChanged);
+  }
   final SessionRepository repository;
+
+  /// Decides which problems and sections exist and are visible.
+  final CatalogController content;
+  Catalog get catalog => content.current;
+  List<Lesson> get lessons => catalog.lessons;
   final CoachProvider coach;
   LearnerPreferences preferences = const LearnerPreferences();
   bool preferencesSaving = false;
@@ -659,6 +674,7 @@ class PracticeStore extends ChangeNotifier {
     }
     final assignments = <ReviewAssignment>[];
     for (final attempts in completedByLesson.values) {
+      if (!catalog.showsProblem(attempts.first.lesson.id)) continue;
       attempts.sort((a, b) => a.completedAt!.compareTo(b.completedAt!));
       final latest = attempts.last;
       if (_sessions.any(
@@ -697,8 +713,13 @@ class PracticeStore extends ChangeNotifier {
     SessionRepository repository,
     List<Lesson> lessons, {
     CoachProvider? coach,
+    CatalogController? catalog,
   }) async {
-    final store = PracticeStore(repository: repository, coach: coach);
+    final store = PracticeStore(
+      repository: repository,
+      coach: coach,
+      catalog: catalog,
+    );
     final savedPreferences = await repository.loadPreferences();
     if (savedPreferences != null) {
       store.preferences = LearnerPreferences.fromJson(savedPreferences);
@@ -734,6 +755,26 @@ class PracticeStore extends ChangeNotifier {
   void _attach(SessionController session) {
     _sessions.add(session);
     session.addListener(() => _scheduleSave(session));
+  }
+
+  /// Opens attempts on problems that this device only now knows about.
+  void _contentChanged() {
+    if (_disposed) return;
+    for (final MapEntry(key: id, value: record)
+        in _unavailableRecords.entries.toList()) {
+      final lessonId = record['lessonId'];
+      final lesson = lessonId is String ? catalog.lesson(lessonId) : null;
+      if (lesson == null) continue;
+      try {
+        _attach(SessionController.restore(lesson, record, coach: coach));
+        _unavailableRecords.remove(id);
+      } on FormatException {
+        // Still unreadable. The saved record stays as it is.
+      }
+    }
+    unavailableAttempts = _unavailableRecords.length;
+    _sessions.sort((a, b) => a.startedAt.compareTo(b.startedAt));
+    notifyListeners();
   }
 
   /// Every saved attempt, including ones this version cannot open.
@@ -1077,6 +1118,16 @@ class PracticeStore extends ChangeNotifier {
     }
   }
 
+  /// Steps for a new attempt: what the learner used last time, otherwise the
+  /// published default.
+  int stepsFor(SessionController session) =>
+      sessions
+          .where((item) => item.id != session.id)
+          .map((item) => item.stepCount)
+          .nonNulls
+          .firstOrNull ??
+      catalog.defaultSteps;
+
   SessionController startOrResume(Lesson lesson) {
     if (_clearing) throw StateError('The workbook is being cleared.');
     for (final session in sessions) {
@@ -1202,6 +1253,7 @@ class PracticeStore extends ChangeNotifier {
   Future<void> close() => _closing ??= _close();
   Future<void> _close() async {
     _disposed = true;
+    content.removeListener(_contentChanged);
     _timer?.cancel();
     await flush();
     try {

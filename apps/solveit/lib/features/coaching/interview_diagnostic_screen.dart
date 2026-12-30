@@ -97,9 +97,12 @@ class _InterviewDiagnosticScreenState extends State<InterviewDiagnosticScreen> {
   }
 
   Blind75Entry? _recommendedEntry(DiagnosticQuestion question) {
-    final matching = mastery300Entries.where(
-      (entry) => entry.pattern.toLowerCase().contains(question.patternNeedle),
-    );
+    final matching = store.catalog
+        .entries(mastery300Entries)
+        .where(
+          (entry) =>
+              entry.pattern.toLowerCase().contains(question.patternNeedle),
+        );
     return matching.firstWhereOrNull(
           (entry) => !store.sessions.any(
             (session) =>

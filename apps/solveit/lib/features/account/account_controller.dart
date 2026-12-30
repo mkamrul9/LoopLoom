@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
-import '../../data/lesson_catalog.dart';
 import '../coaching/session_controller.dart';
 import 'account_service.dart';
 import 'cloud_store.dart';
@@ -10,12 +9,15 @@ import 'cloud_sync.dart';
 
 enum SyncStatus { idle, syncing, synced, failed, differentAccount }
 
+enum AdminAccess { checking, denied, allowed, failed }
+
 /// Optional account. Guests never connect to the account service.
 class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   AccountController({
     required this._store,
     AccountService? service,
     CloudStore Function()? cloud,
+    this._checkAdmin,
   }) : _service = service ?? FirebaseAccountService(),
        _openCloud = cloud ?? FirestoreCloudStore.new {
     WidgetsBinding.instance.addObserver(this);
@@ -26,6 +28,7 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   final PracticeStore _store;
   final AccountService _service;
   final CloudStore Function() _openCloud;
+  final Future<bool> Function(String userId)? _checkAdmin;
   CloudStore? _cloud;
   Future<AccountUser?>? _starting;
   Future<bool>? _running;
@@ -34,12 +37,17 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
 
   AccountUser? user;
 
+  /// Shows the admin panel. The server checks again on every admin request.
+  AdminAccess adminAccess = AdminAccess.checking;
+  bool get isAdmin => adminAccess == AdminAccess.allowed;
+
   /// The account was deleted or its password changed on another device.
   bool endedElsewhere = false;
   SyncStatus status = SyncStatus.idle;
   DateTime? syncedAt;
 
-  CloudSync get _sync => CloudSync(_store, _cloud ??= _openCloud(), allLessons);
+  CloudSync get _sync =>
+      CloudSync(_store, _cloud ??= _openCloud(), _store.lessons);
 
   Future<AccountUser?> _start() async {
     try {
@@ -63,6 +71,7 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
       user = await _start();
       if (_disposed) return;
       notifyListeners();
+      unawaited(refreshAdmin());
       if (user != null) await syncNow();
     } on AccountException {
       if (_disposed) return;
@@ -80,7 +89,24 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
     if (_disposed || user != null || remembered == null) return;
     user = remembered;
     notifyListeners();
+    unawaited(refreshAdmin());
     unawaited(syncNow());
+  }
+
+  Future<void> refreshAdmin() async {
+    final current = user;
+    if (current == null || _checkAdmin == null) return;
+    try {
+      final allowed = await _checkAdmin(current.id);
+      if (_disposed || user?.id != current.id) return;
+      adminAccess = allowed ? AdminAccess.allowed : AdminAccess.denied;
+    } catch (error) {
+      debugPrint('Admin check failed: ${error.runtimeType}');
+      if (_disposed || user?.id != current.id) return;
+      // A dropped connection does not end access that was already confirmed.
+      if (!isAdmin) adminAccess = AdminAccess.failed;
+    }
+    notifyListeners();
   }
 
   Future<void> signInWithGoogle() => _signIn(_service.signInWithGoogle);
@@ -93,7 +119,9 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
     await _start();
     user = await action();
     endedElsewhere = false;
+    adminAccess = AdminAccess.checking;
     notifyListeners();
+    unawaited(refreshAdmin());
     unawaited(syncNow());
   }
 
@@ -213,6 +241,7 @@ class AccountController extends ChangeNotifier with WidgetsBindingObserver {
   void _forget() {
     _timer?.cancel();
     user = null;
+    adminAccess = AdminAccess.checking;
     syncedAt = null;
     status = SyncStatus.idle;
     _starting = null;

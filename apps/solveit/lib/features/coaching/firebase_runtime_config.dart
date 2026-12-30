@@ -70,7 +70,16 @@ class FirebaseRuntimeConfig {
 
   static bool get isConfigured => currentPlatformOptions != null;
 
-  static Future<void> initialize() async {
+  static Future<void>? _starting;
+
+  /// The catalog and an account can both ask at once; only one connects.
+  static Future<void> initialize() =>
+      _starting ??= _initialize().onError((Object error, StackTrace trace) {
+        _starting = null; // A later attempt starts again.
+        Error.throwWithStackTrace(error, trace);
+      });
+
+  static Future<void> _initialize() async {
     final options = currentPlatformOptions;
     if (options == null) {
       throw StateError('Firebase configuration is missing for this app.');

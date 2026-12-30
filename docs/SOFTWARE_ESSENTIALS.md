@@ -1,5 +1,7 @@
 # Software Essentials courses
 
+> Hidden in the first public version. Turn them on in the [admin panel](ADMIN.md).
+
 Software Essentials is a separate learning area from interview roadmaps. Its three courses use a small shop as a continuing example: the database stores products and orders, the backend exposes guarded operations, and the browser presents the catalog and checkout flow. A learner may open any lesson without completing earlier ones.
 
 ## Courses

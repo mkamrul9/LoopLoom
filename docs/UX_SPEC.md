@@ -7,7 +7,7 @@ One main action per screen, plain words, and details only when asked for. Colour
 ## Navigation
 
 - **Today:** one card with the next thing to do, then the week.
-- **Learn:** Patterns and Courses.
+- **Learn:** Patterns and Courses. Either can be hidden from the [admin panel](ADMIN.md); with only one left there is no switch, and with none the tab goes away.
 - **Practice:** the current path. Other paths and filters open on request.
 - **Progress:** reviews, takeaways, saved problems and attempts.
 - **Settings:** account, profile and goals, look and practice style, data, help. The code runner is under Advanced.

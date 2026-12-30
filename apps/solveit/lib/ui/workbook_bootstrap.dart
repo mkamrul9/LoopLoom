@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../data/local_database.dart';
-import '../data/lesson_catalog.dart';
 import '../data/session_repository.dart';
+import '../features/catalog/catalog_controller.dart';
+import '../features/catalog/catalog_service.dart';
 import '../features/coaching/coach_factory.dart';
+import '../features/coaching/firebase_runtime_config.dart';
 import '../features/coaching/session_controller.dart';
 
 class WorkbookBootstrap extends StatefulWidget {
@@ -30,12 +32,24 @@ class _WorkbookBootstrapState extends State<WorkbookBootstrap>
   }
 
   Future<PracticeStore> open() async {
-    final repository = SembastSessionRepository(await openPracticeDatabase());
+    final database = await openPracticeDatabase();
+    final repository = SembastSessionRepository(database);
     try {
+      final catalog = CatalogController(
+        cache: SembastCatalogCache(database),
+        source: FirebaseRuntimeConfig.isConfigured
+            ? const FirestoreCatalog()
+            : null,
+        checkEvery: FirebaseRuntimeConfig.usesLocalFirebase
+            ? Duration.zero
+            : const Duration(hours: 6),
+      );
+      await catalog.loadCached();
       final store = await PracticeStore.load(
         repository,
-        allLessons,
+        catalog.current.lessons,
         coach: configuredCoach(),
+        catalog: catalog,
       );
       if (!mounted) {
         store.dispose();

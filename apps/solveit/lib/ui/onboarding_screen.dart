@@ -28,6 +28,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     ('I just need a refresher', ExperienceLevel.experienced, 3, 'Blind 75'),
   ];
 
+  // Leaves out answers that lead to a hidden path.
+  late final _choices = [
+    for (final start in _starts)
+      if (widget.store.catalog.path(start.$3).index == start.$3) start,
+  ];
+
   int? _start;
   late CodeLanguage _language = widget.store.preferences.preferredLanguage;
   bool _saving = false;
@@ -42,8 +48,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ? old.copyWith(onboardingSeen: true)
             : old.copyWith(
                 onboardingSeen: true,
-                experienceLevel: _starts[_start!].$2,
-                selectedTrack: _starts[_start!].$3,
+                experienceLevel: _choices[_start!].$2,
+                selectedTrack: _choices[_start!].$3,
                 preferredLanguage: _language,
               ),
       );
@@ -78,7 +84,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
               children: [
                 _question('Where are you today?'),
-                for (final (index, start) in _starts.indexed)
+                for (final (index, start) in _choices.indexed)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: _option(
@@ -109,7 +115,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   child: Text(
                     _start == null
                         ? 'Choose where you are'
-                        : 'Start with ${_starts[_start!].$4}',
+                        : 'Start with ${_choices[_start!].$4}',
                   ),
                 ),
                 const SizedBox(height: 10),
